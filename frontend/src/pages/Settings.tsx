@@ -1,11 +1,12 @@
 // Settings.tsx — Global Settings Page
 // Comprehensive UI for customizing DinoProject experience
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useSettings } from '../lib/settings'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import {
   Settings as SettingsIcon, Palette, Layout, Type, Zap, Eye, RotateCcw,
-  Accessibility, Grid3X3, List, Check
+  Accessibility, Grid3X3, List, Check, ShieldCheck, ChevronRight
 } from 'lucide-react'
 
 export default function Settings() {
@@ -60,6 +61,35 @@ export default function Settings() {
       )}
 
       <div className="space-y-6">
+        {/* ===== PRIVACY & DATA ===== */}
+        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-3">
+          <div className="flex items-center gap-2 text-xl font-bold text-white">
+            <ShieldCheck size={24} className="text-green-400" />
+            <span>Privacy &amp; Data</span>
+          </div>
+          <p className="text-sm text-gray-400">
+            View and update your information, download a copy of your data, manage optional
+            marketing consent, or submit an access, correction or deletion request.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/privacy-dashboard"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm font-semibold rounded-lg transition"
+            >
+              Open privacy dashboard <ChevronRight size={16} />
+            </Link>
+            <Link to="/privacy" className="text-sm text-green-400 hover:underline">
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className="text-sm text-green-400 hover:underline">
+              Terms
+            </Link>
+            <Link to="/paia" className="text-sm text-green-400 hover:underline">
+              PAIA Manual
+            </Link>
+          </div>
+        </div>
+
         {/* ===== SECTION 1: THEME & APPEARANCE ===== */}
         <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
           <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">

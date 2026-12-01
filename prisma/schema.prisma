@@ -66,6 +66,8 @@ model User {
   forumPosts   ForumPost[]
   forumReplies ForumReply[]
   paypalOrders PayPalOrder[]
+  privacyConsents PrivacyConsent[]
+  privacyRequests PrivacyRequest[]
 
   @@map("users") // Table name in database
 }
@@ -314,4 +316,59 @@ model ForumReply {
   user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("forum_replies")
+}
+
+// ============================================================================
+// PRIVACY CONSENT MODEL
+// ============================================================================
+// Evidence of privacy notices and optional consents. A new row is written
+// whenever a preference changes, so the history is preserved. The latest row
+// for a (userId, consentType) pair is the current state.
+//
+// consentType values used by the application:
+//   "privacy_notice_acknowledged" — user confirmed they saw the notice (not a
+//                                   lawful basis by itself)
+//   "marketing_email"             — optional marketing consent (opt-in)
+// ============================================================================
+model PrivacyConsent {
+  id            Int       @id @default(autoincrement())
+  userId        String    @map("user_id") @db.Uuid
+  consentType   String    @map("consent_type") @db.VarChar(50)
+  granted       Boolean
+  policyVersion String    @map("policy_version") @db.VarChar(50)
+  source        String    @db.VarChar(50) // "registration" | "privacy_dashboard"
+  createdAt     DateTime  @default(now()) @map("created_at")
+  withdrawnAt   DateTime? @map("withdrawn_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@map("privacy_consents")
+}
+
+// ============================================================================
+// PRIVACY REQUEST MODEL
+// ============================================================================
+// Tracks access, correction and deletion requests. This is a workflow record,
+// not an instruction to erase data automatically. `internalNote` is admin-only
+// and must never be returned to the data subject.
+// ============================================================================
+model PrivacyRequest {
+  id           Int       @id @default(autoincrement())
+  userId       String    @map("user_id") @db.Uuid
+  type         String    @db.VarChar(20) // access | correction | deletion
+  status       String    @default("submitted") @db.VarChar(30)
+  details      String
+  userNote     String?   @map("user_note") // visible to the data subject
+  internalNote String?   @map("internal_note") // admin-only
+  actionTaken  String?   @map("action_taken")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  completedAt  DateTime? @map("completed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status])
+  @@map("privacy_requests")
 }

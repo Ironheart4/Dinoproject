@@ -2,7 +2,9 @@ import { z } from "zod";
 
 export const PASSWORD_MIN = 6;
 export const NAME_MAX = 100;
+export const POLICY_VERSION_MAX = 50;
 export const REGISTER_REQUIRED_MESSAGE = "name, email, password required";
+export const INVALID_PRIVACY_FIELD_MESSAGE = "Invalid privacy preference";
 export const PASSWORD_TOO_SHORT_MESSAGE = "Password must be at least 6 characters";
 export const INVALID_EMAIL_MESSAGE = "Invalid email format";
 export const NAME_TOO_LONG_MESSAGE = "Name must be 100 characters or fewer";
@@ -16,7 +18,15 @@ const isFilled = (value: unknown): value is string => typeof value === "string" 
 
 /** Same order of checks as the old route: required, then password length, then email format. */
 export const registerBodySchema = z
-  .object({ name: z.unknown(), email: z.unknown(), password: z.unknown() })
+  .object({
+    name: z.unknown(),
+    email: z.unknown(),
+    password: z.unknown(),
+    // Optional privacy evidence. Older API clients that omit these fields keep working.
+    privacyAcknowledged: z.unknown().optional(),
+    marketingConsent: z.unknown().optional(),
+    privacyNoticeVersion: z.unknown().optional(),
+  })
   .transform((body, ctx) => {
     const { name, email, password } = body;
     const fail = (message: string) => {
@@ -27,7 +37,29 @@ export const registerBodySchema = z
     if (password.length < PASSWORD_MIN) return fail(PASSWORD_TOO_SHORT_MESSAGE);
     if (!email.includes("@")) return fail(INVALID_EMAIL_MESSAGE);
     if (name.length > NAME_MAX) return fail(NAME_TOO_LONG_MESSAGE);
-    return { name, email, password };
+
+    const { privacyAcknowledged, marketingConsent, privacyNoticeVersion } = body;
+    if (privacyAcknowledged !== undefined && typeof privacyAcknowledged !== "boolean") {
+      return fail(INVALID_PRIVACY_FIELD_MESSAGE);
+    }
+    if (marketingConsent !== undefined && typeof marketingConsent !== "boolean") {
+      return fail(INVALID_PRIVACY_FIELD_MESSAGE);
+    }
+    if (
+      privacyNoticeVersion !== undefined &&
+      (!isFilled(privacyNoticeVersion) || privacyNoticeVersion.length > POLICY_VERSION_MAX)
+    ) {
+      return fail(INVALID_PRIVACY_FIELD_MESSAGE);
+    }
+
+    return {
+      name,
+      email,
+      password,
+      ...(privacyAcknowledged !== undefined ? { privacyAcknowledged } : {}),
+      ...(marketingConsent !== undefined ? { marketingConsent } : {}),
+      ...(privacyNoticeVersion !== undefined ? { privacyNoticeVersion } : {}),
+    };
   });
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 

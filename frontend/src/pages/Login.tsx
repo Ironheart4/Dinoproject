@@ -3,8 +3,9 @@
 // - Uses Supabase via `useAuth()` for sign-in/register flows
 // - On successful login, redirects to home and session is managed globally by AuthProvider
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { PRIVACY_POLICY_VERSION } from '../lib/privacy'
 import { Dna, UserPlus, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react'
 
 export default function Login() {
@@ -14,6 +15,8 @@ export default function Login() {
   const [success, setSuccess] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
+  const [marketingConsent, setMarketingConsent] = useState(false)
   const auth = useAuth()
   const nav = useNavigate()
 
@@ -43,8 +46,17 @@ export default function Login() {
           setLoading(false)
           return
         }
-        
-        const result = await auth.register(form.name, form.email, form.password)
+        if (!privacyAcknowledged) {
+          setError('Please confirm that you have read the Privacy Policy and Terms before creating an account.')
+          setLoading(false)
+          return
+        }
+
+        const result = await auth.register(form.name, form.email, form.password, {
+          privacyAcknowledged: true,
+          marketingConsent,
+          privacyNoticeVersion: PRIVACY_POLICY_VERSION,
+        })
         if (result.success) {
           setSuccess(result.message || 'Registration successful!')
           if (result.message?.includes('verify')) {
@@ -54,6 +66,8 @@ export default function Login() {
             setMode('login')
             setForm({ name: '', email: form.email, password: '', confirmPassword: '' })
           }
+          setPrivacyAcknowledged(false)
+          setMarketingConsent(false)
         } else {
           setError(result.error || 'Registration failed')
         }
@@ -139,6 +153,66 @@ export default function Login() {
               )}
             </div>
           )}
+          {mode === 'register' && (
+            <div className="rounded-lg border border-gray-600 bg-gray-700/40 p-3 space-y-3">
+              <p className="text-xs text-gray-300">
+                <strong className="text-gray-200">Required to create an account:</strong> display
+                name, email address and password. If you do not provide them, we cannot create or
+                authenticate your account.
+              </p>
+              <div>
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={privacyAcknowledged}
+                    onChange={(event) => setPrivacyAcknowledged(event.target.checked)}
+                    disabled={loading}
+                    required
+                    className="mt-1 h-4 w-4 rounded border-gray-500"
+                  />
+                  <span className="text-sm text-gray-300">
+                    I have read and understood the{' '}
+                    <Link
+                      to="/privacy"
+                      target="_blank"
+                      className="text-green-400 underline hover:text-green-300"
+                    >
+                      Privacy Policy
+                    </Link>{' '}
+                    and{' '}
+                    <Link
+                      to="/terms"
+                      target="_blank"
+                      className="text-green-400 underline hover:text-green-300"
+                    >
+                      Terms and Conditions
+                    </Link>
+                    . I understand how my information is used. <span className="text-gray-400">(required)</span>
+                  </span>
+                </label>
+              </div>
+              <div>
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={marketingConsent}
+                    onChange={(event) => setMarketingConsent(event.target.checked)}
+                    disabled={loading}
+                    className="mt-1 h-4 w-4 rounded border-gray-500"
+                  />
+                  <span className="text-sm text-gray-300">
+                    Send me occasional DinoProject news and updates by email.{' '}
+                    <span className="text-gray-400">(optional — unticked by default; you can withdraw at any time)</span>
+                  </span>
+                </label>
+              </div>
+              <p className="text-xs text-gray-500">
+                Privacy notice version {PRIVACY_POLICY_VERSION}. Your acknowledgement and optional
+                marketing choice are recorded so we can show what you agreed to. Marketing consent
+                is separate from account emails and is never required.
+              </p>
+            </div>
+          )}
           {error && <div className="text-red-400 text-sm bg-red-900/30 p-3 rounded-lg">{error}</div>}
           {success && (
             <div className="text-green-400 text-sm bg-green-900/30 p-3 rounded-lg flex items-center gap-2">
@@ -167,6 +241,8 @@ export default function Login() {
               setMode(mode === 'login' ? 'register' : 'login')
               setError(null)
               setSuccess(null)
+              setPrivacyAcknowledged(false)
+              setMarketingConsent(false)
               setForm({ name: '', email: form.email, password: '', confirmPassword: '' })
             }}
             disabled={loading}

@@ -754,3 +754,81 @@ input::placeholder, textarea::placeholder {
   color: var(--era-color);
 }
 
+
+/* ============================================
+   Legal / Privacy Documents
+   Readable long-form typography shared by the
+   Privacy Policy, Terms and PAIA pages.
+   ============================================ */
+
+.legal-prose p {
+  margin-bottom: 0.9rem;
+  line-height: 1.75;
+}
+
+.legal-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.legal-prose h3 {
+  color: #f4f4f5;
+  font-weight: 700;
+  font-size: 1rem;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.legal-prose ul,
+.legal-prose ol {
+  margin: 0.5rem 0 1rem 1.25rem;
+  padding-left: 0.5rem;
+}
+
+.legal-prose ul {
+  list-style: disc;
+}
+
+.legal-prose ol {
+  list-style: decimal;
+}
+
+.legal-prose li {
+  margin-bottom: 0.4rem;
+  line-height: 1.65;
+}
+
+.legal-prose a {
+  color: #5aab7f;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.legal-prose a:hover {
+  color: #8cc9a7;
+}
+
+.legal-prose strong {
+  color: #f4f4f5;
+  font-weight: 600;
+}
+
+.legal-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+.legal-prose th,
+.legal-prose td {
+  border: 1px solid #374151;
+  padding: 0.6rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-prose th {
+  background: #1f2937;
+  color: #f4f4f5;
+  font-weight: 600;
+}

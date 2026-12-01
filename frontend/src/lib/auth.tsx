@@ -44,6 +44,13 @@ type UserData = {
   role: string     // "user" or "admin" - determines permissions
 }
 
+/** Privacy evidence captured at registration. Marketing is optional. */
+type RegistrationPrivacy = {
+  privacyAcknowledged: boolean
+  marketingConsent: boolean
+  privacyNoticeVersion: string
+}
+
 /** Shape of the auth context - what components can access */
 type AuthContextType = {
   isAdmin: boolean    // Quick check: is user an admin?
@@ -52,7 +59,12 @@ type AuthContextType = {
   user: UserData | null     // User profile data
   loading: boolean          // True while checking auth state
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
-  register: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string; message?: string }>
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    privacy?: RegistrationPrivacy,
+  ) => Promise<{ success: boolean; error?: string; message?: string }>
   logout: () => Promise<void>
 }
 
@@ -206,14 +218,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // REGISTER FUNCTION
   // Creates new user in Supabase auth + our database
   // ============================================================================
-  async function register(name: string, email: string, password: string): Promise<{ success: boolean; error?: string; message?: string }> {
+  async function register(
+    name: string,
+    email: string,
+    password: string,
+    privacy?: RegistrationPrivacy,
+  ): Promise<{ success: boolean; error?: string; message?: string }> {
     try {
-      // Create user in Supabase Auth
+      // Create user in Supabase Auth. Privacy evidence is stored in metadata as
+      // a fallback; the backend writes the authoritative consent rows.
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: { name },  // Store name in Supabase user_metadata
+          data: {
+            name,
+            ...(privacy
+              ? {
+                  privacy_notice_version: privacy.privacyNoticeVersion,
+                  privacy_acknowledged: privacy.privacyAcknowledged,
+                  marketing_consent: privacy.marketingConsent,
+                }
+              : {}),
+          },
         },
       })
 
@@ -232,7 +259,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await fetch(`${API}/api/auth/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+            ...(privacy
+              ? {
+                  privacyAcknowledged: privacy.privacyAcknowledged,
+                  marketingConsent: privacy.marketingConsent,
+                  privacyNoticeVersion: privacy.privacyNoticeVersion,
+                }
+              : {}),
+          }),
         })
       } catch (e) {
         // If backend call fails, user will be created on first login

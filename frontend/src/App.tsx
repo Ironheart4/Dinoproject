@@ -45,6 +45,9 @@ import Forum from './pages/Forum'
 import ForumCategory from './pages/ForumCategory'
 import ForumPost from './pages/ForumPost'
 import Privacy from './pages/Privacy'
+import Terms from './pages/Terms'
+import Paia from './pages/Paia'
+import PrivacyDashboard from './pages/PrivacyDashboard'
 import Splash from './pages/Splash'
 import DinoBattle from './pages/DinoBattle'
 import Settings from './pages/Settings'
@@ -101,12 +104,15 @@ export default function App() {
               <Route path="/forum/category/:slug" element={<PrivateRoute><ForumCategory /></PrivateRoute>} />
               <Route path="/forum/post/:id" element={<PrivateRoute><ForumPost /></PrivateRoute>} />
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/paia" element={<Paia />} />
               <Route path="/battle" element={<DinoBattle />} />
               <Route path="/settings" element={<Settings />} />
               
               {/* PROTECTED ROUTES - Requires login */}
               {/* PrivateRoute redirects to /login if user is not authenticated */}
               <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
+              <Route path="/privacy-dashboard" element={<PrivateRoute><PrivacyDashboard /></PrivateRoute>} />
             </Routes>
           </MasterLayout>
         } />

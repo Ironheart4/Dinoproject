@@ -124,6 +124,26 @@ export const ROUTE_CONTRACT: RouteContractEntry[] = [
   { method: "delete", path: "/api/user/profile-pic", auth: "authenticated" },
   { method: "get", path: "/api/user/me", auth: "authenticated" },
 
+  // Privacy preferences, export and requests
+  { method: "get", path: "/api/privacy/consents", auth: "authenticated" },
+  { method: "put", path: "/api/privacy/consents", auth: "authenticated" },
+  { method: "get", path: "/api/privacy/export", auth: "authenticated" },
+  { method: "get", path: "/api/privacy/requests", auth: "authenticated" },
+  { method: "post", path: "/api/privacy/requests", auth: "authenticated" },
+  {
+    method: "get",
+    path: "/api/privacy/requests/:id",
+    auth: "authenticated",
+    samplePath: "/api/privacy/requests/1",
+  },
+  { method: "get", path: "/api/privacy/admin/requests", auth: "admin" },
+  {
+    method: "patch",
+    path: "/api/privacy/admin/requests/:id",
+    auth: "admin",
+    samplePath: "/api/privacy/admin/requests/1",
+  },
+
   // PayPal and AI
   { method: "post", path: "/api/paypal/create-order", auth: "authenticated" },
   { method: "post", path: "/api/paypal/capture-order", auth: "authenticated" },

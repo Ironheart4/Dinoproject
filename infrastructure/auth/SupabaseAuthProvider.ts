@@ -8,7 +8,24 @@ import type {
   AuthSignUpInput,
   AuthSignUpResult,
   AuthUserInfo,
+  PrivacySignupMetadata,
 } from "./AuthProvider";
+
+function readPrivacyMetadata(metadata: Record<string, unknown> | undefined): PrivacySignupMetadata | undefined {
+  if (!metadata) return undefined;
+
+  const privacy: PrivacySignupMetadata = {};
+  if (typeof metadata.privacy_notice_version === "string") {
+    privacy.privacyNoticeVersion = metadata.privacy_notice_version;
+  }
+  if (typeof metadata.privacy_acknowledged === "boolean") {
+    privacy.privacyAcknowledged = metadata.privacy_acknowledged;
+  }
+  if (typeof metadata.marketing_consent === "boolean") {
+    privacy.marketingConsent = metadata.marketing_consent;
+  }
+  return Object.keys(privacy).length > 0 ? privacy : undefined;
+}
 
 export class SupabaseAuthProvider implements AuthProvider {
   constructor(private readonly supabase: SupabaseClient) {}
@@ -17,7 +34,20 @@ export class SupabaseAuthProvider implements AuthProvider {
     const { data, error } = await this.supabase.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { data: { name: input.name } },
+      options: {
+        data: {
+          name: input.name,
+          ...(input.privacy?.privacyNoticeVersion
+            ? { privacy_notice_version: input.privacy.privacyNoticeVersion }
+            : {}),
+          ...(input.privacy?.privacyAcknowledged !== undefined
+            ? { privacy_acknowledged: input.privacy.privacyAcknowledged }
+            : {}),
+          ...(input.privacy?.marketingConsent !== undefined
+            ? { marketing_consent: input.privacy.marketingConsent }
+            : {}),
+        },
+      },
     });
     if (error) {
       logger.error("Supabase signup error", { message: error.message });
@@ -38,6 +68,7 @@ export class SupabaseAuthProvider implements AuthProvider {
       userId: data.user.id,
       email: data.user.email,
       nameFromMetadata: data.user.user_metadata?.name as string | undefined,
+      privacyMetadata: readPrivacyMetadata(data.user.user_metadata as Record<string, unknown> | undefined),
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
     };

@@ -23,6 +23,12 @@
 //   - Defaults to http://localhost:5000 for local development
 // ============================================================================
 
+import type {
+  ConsentState,
+  PrivacyRequestType,
+  UserPrivacyRequest,
+} from './privacy'
+
 // BASE URL for API calls - uses environment variable in production
 // In development: http://localhost:5000
 // In production: https://dinoproject-api.onrender.com (set in Vercel)
@@ -284,6 +290,104 @@ export async function saveScore(quizId: number, score: number, token: string) {
     method: 'POST',
     headers: getHeaders(token),
     body: JSON.stringify({ quizId, score }),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}
+
+// ============================================================================
+// PRIVACY API FUNCTIONS
+// All calls use the signed-in user's token. No user id is sent: the backend
+// derives ownership from the token.
+// ============================================================================
+
+export async function fetchPrivacyConsents(token: string): Promise<ConsentState> {
+  const res = await fetch(`${BASE}/api/privacy/consents`, {
+    headers: getHeaders(token),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}
+
+export async function updatePrivacyConsents(
+  token: string,
+  marketingEmail: boolean,
+  policyVersion: string,
+): Promise<ConsentState> {
+  const res = await fetch(`${BASE}/api/privacy/consents`, {
+    method: 'PUT',
+    headers: getHeaders(token),
+    body: JSON.stringify({ marketingEmail, policyVersion }),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}
+
+export type MyAccount = {
+  id: string
+  name: string
+  email: string | null
+  bio: string | null
+  role: string
+  createdAt: string
+  subscription: { plan: string; status: string }
+}
+
+export async function fetchMyAccount(token: string): Promise<MyAccount> {
+  const res = await fetch(`${BASE}/api/user/me`, {
+    headers: getHeaders(token),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}
+
+export async function updateMyProfile(
+  token: string,
+  input: { name?: string; bio?: string },
+): Promise<{ name: string; bio: string | null }> {
+  const res = await fetch(`${BASE}/api/user/profile`, {
+    method: 'PUT',
+    headers: getHeaders(token),
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}
+
+export async function downloadPrivacyExport(
+  token: string,
+  format: 'json' | 'csv' = 'json',
+): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch(`${BASE}/api/privacy/export?format=${format}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error(await res.text())
+
+  const disposition = res.headers.get('content-disposition') || ''
+  const match = /filename="([^"]+)"/.exec(disposition)
+  return {
+    blob: await res.blob(),
+    filename: match?.[1] || 'dinoproject-personal-data.json',
+  }
+}
+
+export async function fetchPrivacyRequests(token: string): Promise<UserPrivacyRequest[]> {
+  const res = await fetch(`${BASE}/api/privacy/requests`, {
+    headers: getHeaders(token),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}
+
+export async function createPrivacyRequest(
+  token: string,
+  type: PrivacyRequestType,
+  details: string,
+): Promise<UserPrivacyRequest> {
+  const res = await fetch(`${BASE}/api/privacy/requests`, {
+    method: 'POST',
+    headers: getHeaders(token),
+    body: JSON.stringify({ type, details }),
   })
   if (!res.ok) throw new Error(await res.text())
   return res.json()

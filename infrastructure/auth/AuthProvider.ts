@@ -1,7 +1,15 @@
+export interface PrivacySignupMetadata {
+  privacyNoticeVersion?: string;
+  privacyAcknowledged?: boolean;
+  marketingConsent?: boolean;
+}
+
 export interface AuthSignUpInput {
   email: string;
   password: string;
   name: string;
+  /** Optional privacy evidence copied into Supabase user metadata. */
+  privacy?: PrivacySignupMetadata;
 }
 
 export interface AuthSignUpResult {
@@ -13,6 +21,8 @@ export interface AuthSignInResult {
   userId: string;
   email: string | undefined;
   nameFromMetadata: string | undefined;
+  /** Privacy evidence stored in Supabase user metadata at registration, if present. */
+  privacyMetadata?: PrivacySignupMetadata;
   accessToken: string;
   refreshToken: string;
 }

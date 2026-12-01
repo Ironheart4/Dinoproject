@@ -18,6 +18,7 @@ import { createFavoritesRouter } from "./modules/favorites/Favorites.routes";
 import { createForumRouter } from "./modules/forum/Forum.routes";
 import { createHealthRouter } from "./modules/health/Health.routes";
 import { createPaypalRouter } from "./modules/paypal/Paypal.routes";
+import { createPrivacyRouter } from "./modules/privacy/Privacy.routes";
 import { createProfileRouter } from "./modules/profile/Profile.routes";
 import { createQuizzesRouter } from "./modules/quizzes/Quizzes.routes";
 import { createScoresRouter } from "./modules/scores/Scores.routes";
@@ -75,6 +76,7 @@ export function createApp(deps: AppDependencies) {
   app.use(createFavoritesRouter({ getPrisma, authMiddleware }));
   app.use(createDashboardRouter({ getPrisma, authMiddleware }));
   app.use(createProfileRouter({ getPrisma, authMiddleware, upload: deps.upload, storageProvider: deps.storageProvider }));
+  app.use(createPrivacyRouter({ getPrisma, authMiddleware, adminMiddleware }));
   app.use(createPaypalRouter({ getPrisma, authMiddleware, paymentProvider: deps.paymentProvider, frontendUrl: env.frontendUrl }));
   app.use(createAiRouter({ getPrisma, authMiddleware, aiLimiter: deps.aiLimiter, aiProvider: deps.aiProvider }));
   app.use(createSearchRouter(getPrisma));

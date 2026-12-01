@@ -11,7 +11,7 @@ import {
   LayoutDashboard, Heart, Home, BookOpen, Target, Info, LogIn, LogOut,
   Mail, Twitter, Instagram, Youtube, MessageCircle, Calendar, Facebook,
   Menu, X, Settings as SettingsIcon, Swords, Clock, Brain, Globe2,
-  ChevronDown, Dna
+  ChevronDown, Dna, ShieldCheck
 } from 'lucide-react'
 import SearchBar from './SearchBar'
 import VisitedBreadcrumbs from './VisitedBreadcrumbs'
@@ -327,6 +327,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
             <ul className="space-y-1.5 sm:space-y-2 text-gray-400 text-xs sm:text-sm">
               <li><Link to="/dashboard" className="hover:text-primary transition flex items-center gap-2"><LayoutDashboard size={14} /> Dashboard</Link></li>
               <li><Link to="/settings" className="hover:text-primary transition flex items-center gap-2"><SettingsIcon size={14} /> Settings</Link></li>
+              <li><Link to="/privacy-dashboard" className="hover:text-primary transition flex items-center gap-2"><ShieldCheck size={14} /> Privacy &amp; Data</Link></li>
               <li><Link to="/support" className="hover:text-primary transition flex items-center gap-2"><Heart size={14} /> Support Us</Link></li>
               <li><Link to="/login" className="hover:text-primary transition flex items-center gap-2"><LogIn size={14} /> Login</Link></li>
             </ul>
@@ -358,6 +359,12 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
             <p className="text-center md:text-left">© {new Date().getFullYear()} DinoProject. Built by Ayomide Mathins.</p>
             <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
               <Link to="/privacy" className="hover:text-primary transition">Privacy Policy</Link>
+              <span aria-hidden="true">•</span>
+              <Link to="/terms" className="hover:text-primary transition">Terms</Link>
+              <span aria-hidden="true">•</span>
+              <Link to="/paia" className="hover:text-primary transition">PAIA Manual</Link>
+              <span aria-hidden="true">•</span>
+              <Link to="/privacy-dashboard" className="hover:text-primary transition">Privacy &amp; Data</Link>
               <span className="hidden sm:inline">•</span>
               <span className="hidden sm:inline">Made with ❤️ for dinosaur enthusiasts</span>
             </div>
