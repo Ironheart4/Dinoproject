@@ -127,6 +127,16 @@ export default function Login() {
                 {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
             </div>
+            {mode === 'login' && (
+              <div className="flex justify-end mt-1">
+                <Link 
+                  to="/forgot-password" 
+                  className="text-xs text-primary hover:text-green-400 transition"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+            )}
           </div>
           {mode === 'register' && (
             <div>

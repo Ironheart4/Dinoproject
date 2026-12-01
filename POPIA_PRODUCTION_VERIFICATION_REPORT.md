@@ -19,6 +19,62 @@ The POPIA (Protection of Personal Information Act, 4 of 2013) production impleme
 
 ---
 
+## Section I — Password Recovery Implementation
+
+**Implemented:** 2026-12-01  
+**Status:** ✅ Complete & Verified  
+
+### Files Created
+| File | Purpose |
+|------|---------|
+| `frontend/src/pages/ForgotPassword.tsx` | Request password reset page |
+| `frontend/src/pages/UpdatePassword.tsx` | Set new password after recovery |
+
+### Files Modified
+| File | Change |
+|------|--------|
+| `frontend/src/App.tsx` | Added routes: `/forgot-password`, `/update-password` |
+| `frontend/src/pages/Login.tsx` | Added "Forgot password?" link on login form |
+
+### Implementation Details
+
+**Authentication Flow Detected:**
+- Supabase JS client v2 defaults to PKCE flow (no explicit `flowType` configuration)
+- `AuthProvider` uses `createClient()` with default auth settings
+
+**Recovery Flow:**
+1. User visits `/forgot-password` and enters their email
+2. Frontend calls `supabase.auth.resetPasswordForEmail(email, { redirectTo: '/update-password' })`
+3. Supabase sends recovery email with confirmation link
+4. User clicks link → establishes recovery session → redirects to `/update-password`
+5. `/update-password` page verifies recovery session and allows password update via `supabase.auth.updateUser({ password })`
+
+**Security Measures:**
+- ✅ Account enumeration prevention - same success message for all inputs
+- ✅ Session verification on `/update-password` 
+- ✅ Handles expired/invalid links with clear error messages
+- ✅ Password validation (minimum 6 characters)
+- ✅ No tokens stored locally; session from Supabase
+- ✅ Rate limit handling in UI
+
+**Supabase Dashboard Configuration Required:**
+- Edit **Reset password** email template with the provided HTML template
+- Verify Site URL and add `/update-password` to allowed redirect URLs
+- Confirm email OTP expiry setting (recommended: 3600s or less)
+- Verify SMTP configuration if using custom provider
+- Enable Password changed notification (separate from recovery)
+
+**Database Impact:**
+- ✅ None required - Supabase `auth.users` handles recovery tokens internally
+- ✅ No migrations or schema changes needed
+
+**Test Verification:**
+- ✅ Frontend build passes
+- ✅ Backend tests (272) continue to pass
+- ✅ Route contract unchanged (password recovery is client-side Supabase feature)
+
+---
+
 ## Section A — Database (Prisma & Supabase)
 
 ### Prisma Schema Alignment ✅

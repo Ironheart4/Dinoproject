@@ -1,0 +1,132 @@
+// ForgotPassword.tsx — Page to request a password reset email
+import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { KeyRound, Mail, Loader2, CheckCircle, ArrowLeft } from 'lucide-react'
+
+export default function ForgotPassword() {
+  const [email, setEmail] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!email) return
+    
+    setError(null)
+    setLoading(true)
+    
+    try {
+      // Security: Always show success message to prevent account enumeration
+      // Supabase's resetPasswordForEmail returns { data, error }
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/update-password`,
+      })
+      
+      if (resetError) {
+        // We log the real error but don't show specific sensitive errors to the user
+        console.error('Reset password error:', resetError.message)
+        // Only show actual error if it's not about user existence (e.g., rate limit)
+        if (resetError.message.includes('rate limit')) {
+          setError('Too many requests. Please try again later.')
+        } else {
+          // General success message for security
+          setSuccess(true)
+        }
+      } else {
+        setSuccess(true)
+      }
+    } catch (err: any) {
+      console.error('Unexpected error during password reset:', err)
+      setError('An unexpected error occurred. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-8">
+      <div className="bg-gray-800 rounded-2xl shadow-xl p-6 sm:p-8">
+        <div className="flex justify-center mb-6">
+          <div className="bg-green-500/10 p-3 rounded-full">
+            <KeyRound className="text-green-400 w-8 h-8" />
+          </div>
+        </div>
+        
+        <h2 className="text-2xl font-bold mb-2 text-white text-center">Forgot Password?</h2>
+        <p className="text-gray-400 text-center mb-8 text-sm">
+          Enter your email address and we'll send you a link to reset your password.
+        </p>
+
+        {success ? (
+          <div className="space-y-6">
+            <div className="bg-green-900/30 border border-green-500/30 rounded-xl p-4 flex items-start gap-3">
+              <CheckCircle className="text-green-400 w-5 h-5 mt-0.5 shrink-0" />
+              <div>
+                <h3 className="text-green-400 font-semibold text-sm">Check your email</h3>
+                <p className="text-green-300/80 text-xs mt-1 leading-relaxed">
+                  If an account exists for <span className="font-medium text-green-200">{email}</span>, 
+                  you will receive a password reset link shortly.
+                </p>
+              </div>
+            </div>
+            
+            <p className="text-gray-400 text-xs text-center">
+              Didn't receive the email? Check your spam folder or try again in a few minutes.
+            </p>
+            
+            <Link 
+              to="/login" 
+              className="w-full px-4 py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2"
+            >
+              <ArrowLeft size={18} /> Back to Login
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1.5 flex items-center gap-2">
+                <Mail size={16} className="text-gray-400" /> Email Address
+              </label>
+              <input 
+                type="email" 
+                required
+                className="w-full border border-gray-600 rounded-lg p-3 bg-gray-700 text-white placeholder-gray-400 focus:ring-2 focus:ring-primary focus:border-transparent transition" 
+                placeholder="you@example.com"
+                value={email} 
+                onChange={e => setEmail(e.target.value)} 
+                disabled={loading}
+              />
+            </div>
+
+            {error && (
+              <div className="text-red-400 text-sm bg-red-900/30 border border-red-500/30 p-3 rounded-lg">
+                {error}
+              </div>
+            )}
+
+            <button 
+              className="w-full px-4 py-3 bg-primary hover:bg-green-600 disabled:bg-gray-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-green-900/20" 
+              type="submit"
+              disabled={loading || !email}
+            >
+              {loading ? (
+                <><Loader2 size={20} className="animate-spin" /> Sending Link...</>
+              ) : (
+                'Send Reset Link'
+              )}
+            </button>
+
+            <Link 
+              to="/login" 
+              className="block text-center text-sm text-primary hover:text-green-400 font-medium transition"
+            >
+              Remembered your password? Back to Login
+            </Link>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
