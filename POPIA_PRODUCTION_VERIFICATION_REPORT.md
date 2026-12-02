@@ -90,9 +90,11 @@ The POPIA (Protection of Personal Information Act, 4 of 2013) production impleme
 - **Backend Prisma connection:** Uses privileged role (bypasses RLS) → **code-level authorization is mandatory and verified** (every query scopes by `req.user.id`)
 
 ### Migration Status ✅
-- Migration already applied in Supabase (verified via Prisma schema sync)
-- No duplicate tables/migrations created
-- Prisma `validate` and `generate` both pass
+- **2026-12-02:** The privacy tables had never been created in the configured Supabase database. Only legacy PascalCase tables (`"PrivacyConsent"`, `"PrivacyRequest"`) existed, so Prisma threw `P2021` and every privacy dashboard call returned 500 ("Internal server error").
+- Fix applied: additive script `prisma/sql/2026-12-02-create-privacy-tables.sql` created `public.privacy_consents` and `public.privacy_requests` with the columns/indexes Prisma expects, enabled RLS and added read-own/update-own/submit-own policies, matching the rest of the public schema.
+- Legacy PascalCase tables were left untouched (they are empty and unused by the current code).
+- Verified afterwards: all dashboard reads (profile, consents, requests, export) and writes (save consent, submit request) succeed; writes were exercised in a rolled-back transaction so no test data persisted.
+- Prisma `validate` and `generate` both pass.
 
 ---
 
