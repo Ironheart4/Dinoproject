@@ -4,14 +4,35 @@ export const PREFERENCES_STORAGE_KEY = 'dino-preferences'
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', labelKey: 'settings.languageEn' },
-  { code: 'fr', labelKey: 'settings.languageFr' },
+  { code: 'zh-CN', labelKey: 'settings.languageZhCn' },
   { code: 'es', labelKey: 'settings.languageEs' },
-  { code: 'de', labelKey: 'settings.languageDe' },
+  { code: 'hi', labelKey: 'settings.languageHi' },
+  { code: 'ar', labelKey: 'settings.languageAr' },
+  { code: 'fr', labelKey: 'settings.languageFr' },
   { code: 'pt', labelKey: 'settings.languagePt' },
+  { code: 'bn', labelKey: 'settings.languageBn' },
+  { code: 'ru', labelKey: 'settings.languageRu' },
+  { code: 'ur', labelKey: 'settings.languageUr' },
+  { code: 'id', labelKey: 'settings.languageId' },
+  { code: 'de', labelKey: 'settings.languageDe' },
+  { code: 'ja', labelKey: 'settings.languageJa' },
+  { code: 'ko', labelKey: 'settings.languageKo' },
+  { code: 'sw', labelKey: 'settings.languageSw' },
   { code: 'af', labelKey: 'settings.languageAf' },
 ] as const
 
 export type Language = (typeof SUPPORTED_LANGUAGES)[number]['code']
+
+export function isLanguage(value: unknown): value is Language {
+  return (
+    typeof value === 'string' &&
+    SUPPORTED_LANGUAGES.some((language) => language.code === value)
+  )
+}
+
+export function isRightToLeftLanguage(language: Language): boolean {
+  return language === 'ar' || language === 'ur'
+}
 
 export const TEXT_SIZES = ['default', 'large'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
@@ -98,11 +119,13 @@ export function savePreferences(
 
 export function applyPreferencesToDocument(
   preferences: Preferences,
-  doc: Pick<Document, 'documentElement'> | null = typeof document !== 'undefined'
+  doc: { documentElement: Pick<HTMLElement, 'lang' | 'dir' | 'dataset'> } | null =
+    typeof document !== 'undefined'
     ? document
     : null,
 ): void {
   if (!doc) return
   doc.documentElement.lang = preferences.language
+  doc.documentElement.dir = isRightToLeftLanguage(preferences.language) ? 'rtl' : 'ltr'
   doc.documentElement.dataset.textSize = preferences.textSize
 }

@@ -843,3 +843,11 @@ input::placeholder, textarea::placeholder {
   color: #f4f4f5;
   font-weight: 600;
 }
+
+html[dir='rtl'] .text-left {
+  text-align: right;
+}
+
+html[dir='rtl'] .text-right {
+  text-align: left;
+}

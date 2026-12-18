@@ -4,7 +4,9 @@
 // - Fetches `/api/dashboard/*` endpoints and renders charts and export features
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/auth'
+import { formatDate as formatLocaleDate } from '../lib/localeFormatting'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line
@@ -51,6 +53,8 @@ interface Activity {
 }
 
 export default function Dashboard() {
+  const { i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? i18n.language
   const { token, isAdmin } = useAuth()
 
   const [stats, setStats] = useState<DashboardStats | null>(null)
@@ -192,7 +196,7 @@ export default function Dashboard() {
         <p><strong>Email:</strong> ${stats.user.email}</p>
         <p><strong>Plan:</strong> ${stats.subscription.plan.charAt(0).toUpperCase() + stats.subscription.plan.slice(1)}</p>
         <p><strong>Member since:</strong> ${formatDate(stats.user.createdAt)}</p>
-        <p><strong>Report date:</strong> ${new Date().toLocaleDateString()}</p>
+        <p><strong>Report date:</strong> ${formatLocaleDate(new Date(), locale)}</p>
 
         <h2>Your Statistics</h2>
         <div class="stats-grid">
@@ -251,7 +255,7 @@ export default function Dashboard() {
 
   // Format date
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
+    return formatLocaleDate(dateStr, locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',

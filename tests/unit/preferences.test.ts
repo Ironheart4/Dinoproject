@@ -4,6 +4,7 @@ import {
   PREFERENCES_STORAGE_KEY,
   SUPPORTED_LANGUAGES,
   applyPreferencesToDocument,
+  isRightToLeftLanguage,
   loadPreferences,
   normalizePreferences,
   savePreferences,
@@ -33,7 +34,7 @@ describe('preferences', () => {
     expect(normalizePreferences('corrupt')).toEqual(DEFAULT_PREFERENCES)
     expect(
       normalizePreferences({
-        language: 'ja',
+        language: 'xx',
         textSize: 'huge',
         defaultQuizLength: 12,
         showDinoBot: 'yes',
@@ -61,10 +62,20 @@ describe('preferences', () => {
   it('keeps the supported languages limited to languages with translations', () => {
     expect(SUPPORTED_LANGUAGES.map((language) => language.code)).toEqual([
       'en',
-      'fr',
+      'zh-CN',
       'es',
-      'de',
+      'hi',
+      'ar',
+      'fr',
       'pt',
+      'bn',
+      'ru',
+      'ur',
+      'id',
+      'de',
+      'ja',
+      'ko',
+      'sw',
       'af',
     ])
   })
@@ -137,7 +148,9 @@ describe('preferences', () => {
   })
 
   it('applies language and text size to the document root', () => {
-    const fakeDocument = { documentElement: { lang: '', dataset: {} as Record<string, string> } }
+    const fakeDocument = {
+      documentElement: { lang: '', dir: '', dataset: {} as DOMStringMap },
+    }
     applyPreferencesToDocument(
       {
         language: 'fr',
@@ -146,10 +159,19 @@ describe('preferences', () => {
         showDinoBot: true,
         units: 'metric',
       },
-      fakeDocument as any,
+      fakeDocument,
     )
     expect(fakeDocument.documentElement.lang).toBe('fr')
+    expect(fakeDocument.documentElement.dir).toBe('ltr')
     expect(fakeDocument.documentElement.dataset.textSize).toBe('large')
+
+    applyPreferencesToDocument(
+      { ...DEFAULT_PREFERENCES, language: 'ar' },
+      fakeDocument,
+    )
+    expect(fakeDocument.documentElement.dir).toBe('rtl')
+    expect(isRightToLeftLanguage('ur')).toBe(true)
+    expect(isRightToLeftLanguage('en')).toBe(false)
 
     applyPreferencesToDocument(DEFAULT_PREFERENCES, null)
   })

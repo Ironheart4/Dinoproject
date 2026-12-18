@@ -4,6 +4,7 @@
 // Ownership is always derived from the signed-in token by the backend.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -43,6 +44,7 @@ import {
   type UserPrivacyRequest,
 } from '../lib/privacy'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { formatDate as formatLocaleDate } from '../lib/localeFormatting'
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof Error)) return 'Something went wrong. Please try again.'
@@ -55,13 +57,15 @@ function errorMessage(error: unknown): string {
   return error.message || 'Something went wrong. Please try again.'
 }
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, locale: string): string {
   if (!value) return '—'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString()
+  return Number.isNaN(date.getTime()) ? '—' : formatLocaleDate(date, locale)
 }
 
 export default function PrivacyDashboard() {
+  const { i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? i18n.language
   useDocumentTitle('Privacy & Data Management', ' — DinoProject')
   const { token, user } = useAuth()
 
@@ -379,7 +383,7 @@ export default function PrivacyDashboard() {
             </div>
             <div className="rounded-lg border border-gray-700 bg-gray-900/40 p-3">
               <dt className="text-gray-400">Member since</dt>
-              <dd className="text-white font-medium">{formatDate(account?.createdAt ?? null)}</dd>
+              <dd className="text-white font-medium">{formatDate(account?.createdAt ?? null, locale)}</dd>
             </div>
             <div className="rounded-lg border border-gray-700 bg-gray-900/40 p-3 sm:col-span-2">
               <dt className="text-gray-400">Bio</dt>
@@ -475,7 +479,7 @@ export default function PrivacyDashboard() {
           <p className="text-xs text-gray-400">
             Current marketing consent:{' '}
             <strong className="text-gray-200">{consents?.marketingEmail.granted ? 'Granted' : 'Not granted'}</strong>
-            {consents?.marketingEmail.updatedAt && ` (updated ${formatDate(consents.marketingEmail.updatedAt)})`}
+            {consents?.marketingEmail.updatedAt && ` (updated ${formatDate(consents.marketingEmail.updatedAt, locale)})`}
           </p>
         </div>
         {preferencesMessage && (
@@ -636,8 +640,8 @@ export default function PrivacyDashboard() {
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-gray-300">{request.details}</p>
                   <p className="mt-2 text-xs text-gray-500">
-                    Submitted {formatDate(request.createdAt)} · Updated {formatDate(request.updatedAt)}
-                    {request.completedAt ? ` · Completed ${formatDate(request.completedAt)}` : ''}
+                    Submitted {formatDate(request.createdAt, locale)} · Updated {formatDate(request.updatedAt, locale)}
+                    {request.completedAt ? ` · Completed ${formatDate(request.completedAt, locale)}` : ''}
                   </p>
                   {request.userNote && (
                     <div className="mt-3 rounded-lg border border-green-700/50 bg-green-900/20 p-3">

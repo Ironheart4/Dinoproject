@@ -4,6 +4,8 @@
 // - Scroll-triggered animations
 // - Intersection observer for reveal animations
 import { useEffect, useRef, useState, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../lib/localeFormatting'
 
 interface ParallaxSectionProps {
   children: ReactNode
@@ -316,6 +318,7 @@ export function AnimatedCounter({
   suffix = '',
   className = ''
 }: AnimatedCounterProps) {
+  const { i18n } = useTranslation()
   const [count, setCount] = useState(0)
   const ref = useRef<HTMLSpanElement>(null)
   const [started, setStarted] = useState(false)
@@ -356,7 +359,7 @@ export function AnimatedCounter({
 
   return (
     <span ref={ref} className={className}>
-      {prefix}{count.toLocaleString()}{suffix}
+      {prefix}{formatNumber(count, i18n.resolvedLanguage ?? i18n.language)}{suffix}
     </span>
   )
 }

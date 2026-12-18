@@ -4,9 +4,11 @@
 // - Provides controls for authors/admins to edit, delete, pin, or lock threads
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, Send, Trash2, Pin, Lock, Clock, User } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { formatDate as formatLocaleDate } from "../lib/localeFormatting";
 
 interface Reply {
   id: number;
@@ -29,6 +31,7 @@ interface Post {
 }
 
 export default function ForumPost() {
+  const { i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const [post, setPost] = useState<Post | null>(null);
@@ -110,7 +113,7 @@ export default function ForumPost() {
   };
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString("en-US", {
+    return formatLocaleDate(dateStr, i18n.resolvedLanguage ?? i18n.language, {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -120,7 +123,7 @@ export default function ForumPost() {
   };
 
   const formatMemberSince = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString("en-US", {
+    return formatLocaleDate(dateStr, i18n.resolvedLanguage ?? i18n.language, {
       year: "numeric",
       month: "short"
     });

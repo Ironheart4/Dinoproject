@@ -33,6 +33,28 @@ describe('localizeMapStyle', () => {
     ])
   })
 
+  it('tries Simplified Chinese tile-name variants before Latin fallbacks', () => {
+    const style = {
+      version: 8,
+      layers: [
+        {
+          id: 'country-label',
+          type: 'symbol',
+          layout: { 'text-field': ['get', 'name:latin'] },
+        },
+      ],
+    }
+
+    expect(localizeMapStyle(style, 'zh-CN').layers[0].layout?.['text-field']).toEqual([
+      'coalesce',
+      ['get', 'name:zh-CN'],
+      ['get', 'name:zh-Hans'],
+      ['get', 'name:zh'],
+      ['get', 'name:latin'],
+      ['get', 'name'],
+    ])
+  })
+
   it('leaves non-name labels and non-symbol layers unchanged', () => {
     const referenceLabel = {
       id: 'road-shield',

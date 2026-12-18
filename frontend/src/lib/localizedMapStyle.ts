@@ -8,6 +8,10 @@ interface MapStyle extends Record<string, unknown> {
   layers: MapStyleLayer[]
 }
 
+const LANGUAGE_NAME_FALLBACKS: Partial<Record<Language, string[]>> = {
+  'zh-CN': ['name:zh-CN', 'name:zh-Hans', 'name:zh'],
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -52,13 +56,14 @@ export function localizeMapStyle(style: unknown, language: Language): MapStyle {
         return layer
       }
 
+      const localizedFields = LANGUAGE_NAME_FALLBACKS[language] ?? [`name:${language}`]
       return {
         ...layer,
         layout: {
           ...layer.layout,
           'text-field': [
             'coalesce',
-            ['get', `name:${language}`],
+            ...localizedFields.map((field) => ['get', field]),
             ['get', 'name:latin'],
             ['get', 'name'],
           ],

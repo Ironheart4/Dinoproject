@@ -35,7 +35,7 @@ export default function Settings() {
   const { t } = useTranslation()
   useDocumentTitle(t('settings.title'), ' — DinoProject')
   const { token, user, logout } = useAuth()
-  const { preferences, setPreference, resetPreferences } = usePreferences()
+  const { preferences, setPreference, resetPreferences, languageSyncStatus } = usePreferences()
   const navigate = useNavigate()
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
@@ -90,6 +90,11 @@ export default function Settings() {
         ? 'bg-green-600 text-white'
         : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
     }`
+  const languageSyncMessage = {
+    saving: 'settings.languageSavingAccount',
+    saved: 'settings.languageSavedAccount',
+    error: 'settings.languageSaveFailed',
+  } as const
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -122,10 +127,13 @@ export default function Settings() {
             <p id="pref-language-hint" className="mt-1 text-xs text-gray-400">
               {t('settings.languageHint')}
             </p>
+            <p className="mt-1 text-xs text-amber-300">
+              <span id="pref-language-coverage">{t('settings.languageCoverage')}</span>
+            </p>
           </div>
           <select
             id="pref-language"
-            aria-describedby="pref-language-hint"
+            aria-describedby="pref-language-hint pref-language-coverage"
             value={preferences.language}
             onChange={(event) => setPreference('language', event.target.value as Language)}
             className="w-full rounded-lg border border-gray-600 bg-gray-700 p-3 text-sm text-white focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
@@ -250,6 +258,16 @@ export default function Settings() {
             <Check size={16} className="text-green-400" />
             {t('settings.savedLocally')}
           </p>
+          {user && languageSyncStatus !== 'idle' && (
+            <p
+              role={languageSyncStatus === 'error' ? 'alert' : 'status'}
+              className={`text-xs ${
+                languageSyncStatus === 'error' ? 'text-red-300' : 'text-gray-400'
+              }`}
+            >
+              {t(languageSyncMessage[languageSyncStatus])}
+            </p>
+          )}
           <button
             type="button"
             onClick={resetPreferences}

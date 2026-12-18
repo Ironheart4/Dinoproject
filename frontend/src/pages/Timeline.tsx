@@ -9,6 +9,7 @@ import { api } from '../lib/api'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { usePreferences } from '../lib/PreferencesProvider'
 import { formatLength, formatWeight } from '../lib/measurements'
+import { formatTime } from '../lib/localeFormatting'
 import { Clock, Calendar, Loader2, Search, X, MapPin, Filter } from 'lucide-react' 
 
 // OpenLayers imports
@@ -456,7 +457,7 @@ export default function Timeline() {
           <div className="text-right">
             <div className="text-xs text-gray-400">Your Time</div>
             <div className="text-base sm:text-lg font-mono text-white">
-              {currentTime.toLocaleTimeString()}
+              {formatTime(currentTime, i18n.resolvedLanguage ?? i18n.language)}
             </div>
           </div>
         </div>

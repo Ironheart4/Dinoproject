@@ -4,9 +4,11 @@
 // - Rendered inside the app-level `MasterLayout`; uses the `api` helper for network calls
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, Plus, MessageSquare, Eye, Pin, Lock, Clock } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { formatRelativeDate } from "../lib/localeFormatting";
 
 interface Post {
   id: number;
@@ -29,6 +31,7 @@ interface Category {
 }
 
 export default function ForumCategory() {
+  const { i18n } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const [category, setCategory] = useState<Category | null>(null);
@@ -77,18 +80,7 @@ export default function ForumCategory() {
   };
 
   const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return "just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
+    return formatRelativeDate(dateStr, i18n.resolvedLanguage ?? i18n.language);
   };
 
   if (loading) {

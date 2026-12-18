@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import en from '../../frontend/src/locales/en'
+import zhCN from '../../frontend/src/locales/zh-CN'
 import fr from '../../frontend/src/locales/fr'
 import es from '../../frontend/src/locales/es'
+import hi from '../../frontend/src/locales/hi'
+import ar from '../../frontend/src/locales/ar'
+import bn from '../../frontend/src/locales/bn'
+import ru from '../../frontend/src/locales/ru'
+import ur from '../../frontend/src/locales/ur'
+import id from '../../frontend/src/locales/id'
 import de from '../../frontend/src/locales/de'
+import ja from '../../frontend/src/locales/ja'
+import ko from '../../frontend/src/locales/ko'
+import sw from '../../frontend/src/locales/sw'
 import pt from '../../frontend/src/locales/pt'
 import af from '../../frontend/src/locales/af'
 import { SUPPORTED_LANGUAGES } from '../../frontend/src/lib/preferences'
+import { isValidTranslationBundle } from '../../frontend/src/lib/translationValidation'
 
 type LocaleTree = { [key: string]: string | LocaleTree }
 
@@ -26,7 +37,24 @@ function placeholders(value: string): string[] {
   return [...value.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).sort()
 }
 
-const locales = { en, fr, es, de, pt, af }
+const locales = {
+  en,
+  'zh-CN': zhCN,
+  es,
+  hi,
+  ar,
+  fr,
+  pt,
+  bn,
+  ru,
+  ur,
+  id,
+  de,
+  ja,
+  ko,
+  sw,
+  af,
+}
 const flatLocales = Object.fromEntries(
   Object.entries(locales).map(([code, tree]) => [
     code,
@@ -36,6 +64,17 @@ const flatLocales = Object.fromEntries(
 const enFlat = flatLocales.en
 
 describe('locale resources', () => {
+  it('accepts remote bundles only when keys and placeholders match English', () => {
+    expect(isValidTranslationBundle(JSON.parse(JSON.stringify(en)) as unknown)).toBe(true)
+    expect(
+      isValidTranslationBundle({
+        ...en,
+        auth: { ...en.auth, continueWith: 'Continue with {{providerName}}' },
+      }),
+    ).toBe(false)
+    expect(isValidTranslationBundle({ nav: { home: 'Home' } })).toBe(false)
+  })
+
   it('has identical key sets across all languages', () => {
     for (const [code, flat] of Object.entries(flatLocales)) {
       expect(Object.keys(flat).sort(), code).toEqual(Object.keys(enFlat).sort())
@@ -61,8 +100,8 @@ describe('locale resources', () => {
   })
 
   it('every supported interface language has a locale resource', () => {
-    expect(Object.keys(locales)).toEqual(
-      SUPPORTED_LANGUAGES.map((language) => language.code),
+    expect(Object.keys(locales).sort()).toEqual(
+      SUPPORTED_LANGUAGES.map((language) => language.code).sort(),
     )
   })
 
@@ -86,5 +125,14 @@ describe('locale resources', () => {
     expect(flatLocales.de['settings.title']).toBe('Einstellungen')
     expect(flatLocales.pt['settings.title']).toBe('Configurações')
     expect(flatLocales.af['settings.title']).toBe('Instellings')
+  })
+
+  it('explains account preference synchronization in every locale', () => {
+    for (const [code, flat] of Object.entries(flatLocales)) {
+      expect(flat['settings.languageSavingAccount'], `${code}:saving`).toBeTruthy()
+      expect(flat['settings.languageSavedAccount'], `${code}:saved`).toBeTruthy()
+      expect(flat['settings.languageSaveFailed'], `${code}:failed`).toBeTruthy()
+      expect(flat['settings.languageCoverage'], `${code}:coverage`).toBeTruthy()
+    }
   })
 })
