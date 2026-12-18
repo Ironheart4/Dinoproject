@@ -157,6 +157,10 @@ const es = {
     privacyNoticeVersion:
       'Versión del aviso de privacidad {{version}}. Tu confirmación y tu elección opcional de marketing se registran para poder mostrar a qué diste tu consentimiento. El consentimiento de marketing es independiente de los correos de la cuenta y nunca es obligatorio.',
     invalidCredentials: 'Correo electrónico o contraseña no válidos',
+    captchaPrompt: 'Completa la verificación de seguridad para continuar.',
+    captchaRequired: 'Completa la verificación de seguridad antes de continuar.',
+    captchaNotConfigured: 'La verificación de seguridad no está configurada. Contacta con soporte.',
+    captchaFailed: 'La verificación de seguridad falló. Inténtalo de nuevo.',
     registrationFailed: 'Error en el registro',
     registrationSuccess: '¡Registro completado!',
     passwordMin: 'La contraseña debe tener al menos 6 caracteres',

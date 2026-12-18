@@ -10,6 +10,7 @@ export const INVALID_EMAIL_MESSAGE = "Invalid email format";
 export const NAME_TOO_LONG_MESSAGE = "Name must be 100 characters or fewer";
 export const LOGIN_REQUIRED_MESSAGE = "email and password required";
 export const REFRESH_REQUIRED_MESSAGE = "Refresh token required";
+const CAPTCHA_TOKEN_MAX_LENGTH = 2048;
 
 /** No query fields; unknown keys are ignored (same as before). */
 export const authEmptyQuerySchema = z.object({});
@@ -22,13 +23,14 @@ export const registerBodySchema = z
     name: z.unknown(),
     email: z.unknown(),
     password: z.unknown(),
+    captchaToken: z.unknown().optional(),
     // Optional privacy evidence. Older API clients that omit these fields keep working.
     privacyAcknowledged: z.unknown().optional(),
     marketingConsent: z.unknown().optional(),
     privacyNoticeVersion: z.unknown().optional(),
   })
   .transform((body, ctx) => {
-    const { name, email, password } = body;
+    const { name, email, password, captchaToken } = body;
     const fail = (message: string) => {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message });
       return z.NEVER;
@@ -37,6 +39,14 @@ export const registerBodySchema = z
     if (password.length < PASSWORD_MIN) return fail(PASSWORD_TOO_SHORT_MESSAGE);
     if (!email.includes("@")) return fail(INVALID_EMAIL_MESSAGE);
     if (name.length > NAME_MAX) return fail(NAME_TOO_LONG_MESSAGE);
+    if (
+      captchaToken !== undefined &&
+      (typeof captchaToken !== "string" ||
+        captchaToken.trim().length === 0 ||
+        captchaToken.length > CAPTCHA_TOKEN_MAX_LENGTH)
+    ) {
+      return fail("Invalid CAPTCHA token");
+    }
 
     const { privacyAcknowledged, marketingConsent, privacyNoticeVersion } = body;
     if (privacyAcknowledged !== undefined && typeof privacyAcknowledged !== "boolean") {
@@ -56,6 +66,7 @@ export const registerBodySchema = z
       name,
       email,
       password,
+      ...(captchaToken !== undefined ? { captchaToken } : {}),
       ...(privacyAcknowledged !== undefined ? { privacyAcknowledged } : {}),
       ...(marketingConsent !== undefined ? { marketingConsent } : {}),
       ...(privacyNoticeVersion !== undefined ? { privacyNoticeVersion } : {}),
@@ -64,13 +75,26 @@ export const registerBodySchema = z
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 
 export const loginBodySchema = z
-  .object({ email: z.unknown(), password: z.unknown() })
+  .object({ email: z.unknown(), password: z.unknown(), captchaToken: z.unknown().optional() })
   .transform((body, ctx) => {
     if (!isFilled(body.email) || !isFilled(body.password)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: LOGIN_REQUIRED_MESSAGE });
       return z.NEVER;
     }
-    return { email: body.email, password: body.password };
+    if (
+      body.captchaToken !== undefined &&
+      (typeof body.captchaToken !== "string" ||
+        body.captchaToken.trim().length === 0 ||
+        body.captchaToken.length > CAPTCHA_TOKEN_MAX_LENGTH)
+    ) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid CAPTCHA token" });
+      return z.NEVER;
+    }
+    return {
+      email: body.email,
+      password: body.password,
+      ...(body.captchaToken !== undefined ? { captchaToken: body.captchaToken } : {}),
+    };
   });
 export type LoginBody = z.infer<typeof loginBodySchema>;
 

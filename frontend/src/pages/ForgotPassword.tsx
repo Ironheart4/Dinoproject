@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import CaptchaChallenge from '../components/CaptchaChallenge'
 import { KeyRound, Mail, Loader2, CheckCircle, ArrowLeft } from 'lucide-react'
 
 export default function ForgotPassword() {
@@ -13,26 +14,39 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!email) return
-    
+
     setError(null)
+    if (!captchaToken) {
+      setError(t('auth.captchaRequired'))
+      return
+    }
+
+    const token = captchaToken
     setLoading(true)
-    
+
     try {
       // Security: Always show success message to prevent account enumeration
       // Supabase's resetPasswordForEmail returns { data, error }
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/update-password`,
+        captchaToken: token,
       })
       
       if (resetError) {
         // We log the real error but don't show specific sensitive errors to the user
         console.error('Reset password error:', resetError.message)
-        // Only show actual error if it's not about user existence (e.g., rate limit)
-        if (resetError.message.includes('rate limit')) {
+        if (
+          resetError.code === 'captcha_failed' ||
+          resetError.message.toLowerCase().includes('captcha')
+        ) {
+          setError(t('auth.captchaFailed'))
+        } else if (resetError.message.includes('rate limit')) {
           setError(t('auth.rateLimit'))
         } else {
           // General success message for security
@@ -46,6 +60,8 @@ export default function ForgotPassword() {
       setError(t('auth.unexpectedError'))
     } finally {
       setLoading(false)
+      setCaptchaToken(null)
+      setCaptchaResetKey((key) => key + 1)
     }
   }
 
@@ -105,6 +121,13 @@ export default function ForgotPassword() {
               />
             </div>
 
+            <CaptchaChallenge
+              action="password_reset"
+              token={captchaToken}
+              resetKey={captchaResetKey}
+              onTokenChange={setCaptchaToken}
+            />
+
             {error && (
               <div className="text-red-400 text-sm bg-red-900/30 border border-red-500/30 p-3 rounded-lg">
                 {error}
@@ -114,7 +137,7 @@ export default function ForgotPassword() {
             <button 
               className="w-full px-4 py-3 bg-primary hover:bg-green-600 disabled:bg-gray-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-green-900/20" 
               type="submit"
-              disabled={loading || !email}
+              disabled={loading || !email || !captchaToken}
             >
               {loading ? (
                 <><Loader2 size={20} className="animate-spin" /> {t('auth.sendingLink')}</>

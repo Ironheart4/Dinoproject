@@ -87,6 +87,20 @@ describe("auth routes: validation (legacy messages)", () => {
     });
   });
 
+  it("rejects malformed CAPTCHA tokens", async () => {
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "a@b.c", password: "secret1", captchaToken: " " });
+    const signup = await request(app)
+      .post("/api/auth/register")
+      .send({ name: "A", email: "a@b.c", password: "secret1", captchaToken: "x".repeat(2049) });
+
+    expect(login.status).toBe(400);
+    expect(login.body).toEqual({ error: "Invalid CAPTCHA token" });
+    expect(signup.status).toBe(400);
+    expect(signup.body).toEqual({ error: "Invalid CAPTCHA token" });
+  });
+
   it("works without a JSON body (no crash)", async () => {
     const res = await request(app).post("/api/auth/login");
     expect(res.status).toBe(400);
@@ -95,15 +109,24 @@ describe("auth routes: validation (legacy messages)", () => {
 
 describe("auth routes: flows", () => {
   it("registers a user and returns 201", async () => {
+    const up = provider();
     const prisma = {
       user: {
         findUnique: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockImplementation(async ({ data }) => data),
       },
     };
-    const res = await request(buildApp(prisma)).post("/api/auth/register").send({ name: "Ayo", email: "a@b.c", password: "secret1" });
+    const res = await request(buildApp(prisma, up)).post("/api/auth/register").send({
+      name: "Ayo",
+      email: "a@b.c",
+      password: "secret1",
+      captchaToken: "signup-token",
+    });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ id: "u1", name: "Ayo", email: "a@b.c" });
+    expect(up.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({ captchaToken: "signup-token" }),
+    );
   });
 
   it("reuses the trigger-created profile instead of failing on a duplicate insert", async () => {
@@ -153,16 +176,22 @@ describe("auth routes: flows", () => {
   });
 
   it("logs in and returns tokens and the user", async () => {
+    const up = provider();
     const prisma = {
       user: { findUnique: vi.fn().mockResolvedValue({ id: "u1", name: "Ayo", role: "user" }) },
     };
-    const res = await request(buildApp(prisma)).post("/api/auth/login").send({ email: "a@b.c", password: "x" });
+    const res = await request(buildApp(prisma, up)).post("/api/auth/login").send({
+      email: "a@b.c",
+      password: "x",
+      captchaToken: "login-token",
+    });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       token: "at",
       refreshToken: "rt",
       user: { id: "u1", name: "Ayo", email: "a@b.c", role: "user" },
     });
+    expect(up.signIn).toHaveBeenCalledWith("a@b.c", "x", "login-token");
   });
 
   it("refreshes a session and logs out", async () => {

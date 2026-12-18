@@ -97,6 +97,31 @@ The provider dashboards and Supabase redirect URLs must be configured manually b
 those flows can work. Provider credentials stay in Supabase; the
 frontend only uses the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
+## 🔐 Turnstile CAPTCHA
+
+Email/password login, signup and password-reset requests use Cloudflare Turnstile
+with Supabase Auth's native server-side CAPTCHA verification. Create a **Managed**
+Turnstile widget and allow `dinoproject.vercel.app`, `localhost` and (if used)
+`127.0.0.1`. The frontend uses the widget actions `login`, `signup` and
+`password_reset`.
+
+- Set the public site key as `VITE_TURNSTILE_SITE_KEY` in `frontend/.env.local`
+  and in Vercel's environment variables. Vite embeds `VITE_*` values at build
+  time, so rebuild/redeploy after changes.
+- In Supabase Dashboard, open **Authentication → Settings → Bot and Abuse
+  Protection → CAPTCHA**, choose **Turnstile**, enter the widget's secret key,
+  and enable/save CAPTCHA. Keep the secret only in Supabase; never put it in
+  frontend code, a `VITE_*` variable or GitHub.
+- The Cloudflare API token is only needed for widget management; it is not an
+  application environment variable.
+
+Validate using a staging Supabase project and test account: successful challenges
+should allow login/signup and password-reset emails; expired, invalid and omitted
+tokens sent directly to Supabase Auth should be rejected without authenticating,
+creating an account or sending a reset email. Do not test a mismatched secret in
+production. CAPTCHA is an anti-automation measure, not a replacement for rate
+limiting, account security or email verification. OAuth providers are unchanged.
+
 ## 📚 Documentation
 
 - [DEVELOPER_NOTES.md](DEVELOPER_NOTES.md) — project structure, history and implementation notes.

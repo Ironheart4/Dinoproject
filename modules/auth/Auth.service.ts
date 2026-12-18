@@ -63,6 +63,7 @@ export class AuthService {
       email: input.email,
       password: input.password,
       name: input.name,
+      captchaToken: input.captchaToken,
       privacy: {
         privacyNoticeVersion: input.privacyNoticeVersion,
         privacyAcknowledged: input.privacyAcknowledged,
@@ -107,7 +108,7 @@ export class AuthService {
   }
 
   async login(input: LoginBody) {
-    const session = await this.provider.signIn(input.email, input.password);
+    const session = await this.provider.signIn(input.email, input.password, input.captchaToken);
     const user = await this.repository.findOrCreateUser({
       id: session.userId,
       name: defaultDisplayName({ name: session.nameFromMetadata, email: input.email }),

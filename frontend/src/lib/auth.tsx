@@ -71,12 +71,13 @@ type AuthContextType = {
   token: string | null      // JWT token for API calls
   user: UserData | null     // User profile data
   loading: boolean          // True while checking auth state
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
+  login: (email: string, password: string, captchaToken: string) => Promise<{ success: boolean; error?: string }>
   loginWithProvider: (provider: OAuthProvider) => Promise<{ success: boolean; error?: string }>
   register: (
     name: string,
     email: string,
     password: string,
+    captchaToken: string,
     privacy?: RegistrationPrivacy,
   ) => Promise<{ success: boolean; error?: string; message?: string }>
   logout: () => Promise<void>
@@ -208,12 +209,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // LOGIN FUNCTION
   // Authenticates user with Supabase and triggers session handling
   // ============================================================================
-  async function login(email: string, password: string): Promise<{ success: boolean; error?: string }> {
+  async function login(
+    email: string,
+    password: string,
+    captchaToken: string,
+  ): Promise<{ success: boolean; error?: string }> {
     try {
       // Use Supabase auth - they handle password verification
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
+        options: { captchaToken },
       })
 
       if (error) {
@@ -269,6 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     name: string,
     email: string,
     password: string,
+    captchaToken: string,
     privacy?: RegistrationPrivacy,
   ): Promise<{ success: boolean; error?: string; message?: string }> {
     try {
@@ -278,6 +285,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         password,
         options: {
+          captchaToken,
           data: {
             name,
             ...(privacy

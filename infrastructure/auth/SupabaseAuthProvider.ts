@@ -52,6 +52,7 @@ export class SupabaseAuthProvider implements AuthProvider {
       email: input.email,
       password: input.password,
       options: {
+        captchaToken: input.captchaToken,
         data: {
           name: input.name,
           ...(input.privacy?.privacyNoticeVersion
@@ -79,8 +80,16 @@ export class SupabaseAuthProvider implements AuthProvider {
     return { userId: data.user.id, email: data.user.email };
   }
 
-  async signIn(email: string, password: string): Promise<AuthSignInResult> {
-    const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
+  async signIn(
+    email: string,
+    password: string,
+    captchaToken?: string,
+  ): Promise<AuthSignInResult> {
+    const { data, error } = await this.supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken },
+    });
     if (error) {
       logger.error("Supabase login error", { message: error.message });
       throw new UnauthorizedError("Invalid credentials");

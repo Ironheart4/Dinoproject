@@ -154,6 +154,10 @@ const en = {
     privacyNoticeVersion:
       'Privacy notice version {{version}}. Your acknowledgement and optional marketing choice are recorded so we can show what you agreed to. Marketing consent is separate from account emails and is never required.',
     invalidCredentials: 'Invalid email/password',
+    captchaPrompt: 'Complete the security check to continue.',
+    captchaRequired: 'Complete the security check before continuing.',
+    captchaNotConfigured: 'The security check is not configured. Please contact support.',
+    captchaFailed: 'The security check failed. Please try again.',
     registrationFailed: 'Registration failed',
     registrationSuccess: 'Registration successful!',
     passwordMin: 'Password must be at least 6 characters',

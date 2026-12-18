@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth, type OAuthProvider } from '../lib/auth'
 import { PRIVACY_POLICY_VERSION } from '../lib/privacy'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import CaptchaChallenge from '../components/CaptchaChallenge'
 import { Dna, UserPlus, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react'
 import { FaFacebook } from 'react-icons/fa'
 import { FcGoogle } from 'react-icons/fc'
@@ -33,6 +34,8 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [socialLoading, setSocialLoading] = useState<OAuthProvider | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
   const [marketingConsent, setMarketingConsent] = useState(false)
   const auth = useAuth()
@@ -42,35 +45,44 @@ export default function Login() {
     e.preventDefault()
     setError(null)
     setSuccess(null)
+
+    if (mode === 'register') {
+      if (form.password !== form.confirmPassword) {
+        setError(t('auth.passwordsDoNotMatch'))
+        return
+      }
+      if (form.password.length < 6) {
+        setError(t('auth.passwordMin'))
+        return
+      }
+      if (!privacyAcknowledged) {
+        setError(t('auth.privacyRequired'))
+        return
+      }
+    }
+
+    if (!captchaToken) {
+      setError(t('auth.captchaRequired'))
+      return
+    }
+
+    const token = captchaToken
     setLoading(true)
-    
+
     try {
       if (mode === 'login') {
-        const result = await auth.login(form.email, form.password)
+        const result = await auth.login(form.email, form.password, token)
         if (result.success) {
           nav('/')
         } else {
-          setError(result.error || t('auth.invalidCredentials'))
+          setError(
+            result.error?.toLowerCase().includes('captcha')
+              ? t('auth.captchaFailed')
+              : result.error || t('auth.invalidCredentials'),
+          )
         }
       } else {
-        // Validate password match for registration
-        if (form.password !== form.confirmPassword) {
-          setError(t('auth.passwordsDoNotMatch'))
-          setLoading(false)
-          return
-        }
-        if (form.password.length < 6) {
-          setError(t('auth.passwordMin'))
-          setLoading(false)
-          return
-        }
-        if (!privacyAcknowledged) {
-          setError(t('auth.privacyRequired'))
-          setLoading(false)
-          return
-        }
-
-        const result = await auth.register(form.name, form.email, form.password, {
+        const result = await auth.register(form.name, form.email, form.password, token, {
           privacyAcknowledged: true,
           marketingConsent,
           privacyNoticeVersion: PRIVACY_POLICY_VERSION,
@@ -87,11 +99,17 @@ export default function Login() {
           setPrivacyAcknowledged(false)
           setMarketingConsent(false)
         } else {
-          setError(result.error || t('auth.registrationFailed'))
+          setError(
+            result.error?.toLowerCase().includes('captcha')
+              ? t('auth.captchaFailed')
+              : result.error || t('auth.registrationFailed'),
+          )
         }
       }
     } finally {
       setLoading(false)
+      setCaptchaToken(null)
+      setCaptchaResetKey((key) => key + 1)
     }
   }
 
@@ -258,6 +276,12 @@ export default function Login() {
               </p>
             </div>
           )}
+          <CaptchaChallenge
+            action={mode === 'login' ? 'login' : 'signup'}
+            token={captchaToken}
+            resetKey={captchaResetKey}
+            onTokenChange={setCaptchaToken}
+          />
           {error && <div className="text-red-400 text-sm bg-red-900/30 p-3 rounded-lg">{error}</div>}
           {success && (
             <div className="text-green-400 text-sm bg-green-900/30 p-3 rounded-lg flex items-center gap-2">
@@ -268,7 +292,7 @@ export default function Login() {
             <button 
               className="w-full px-4 py-3 bg-primary hover:bg-green-600 disabled:bg-gray-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2" 
               type="submit"
-              disabled={busy}
+              disabled={busy || !captchaToken}
             >
               {loading ? (
                 <><Loader2 size={20} className="animate-spin" /> {mode === 'login' ? t('auth.signingIn') : t('auth.creatingAccount')}</>
@@ -328,6 +352,8 @@ export default function Login() {
               setMode(mode === 'login' ? 'register' : 'login')
               setError(null)
               setSuccess(null)
+              setCaptchaToken(null)
+              setCaptchaResetKey((key) => key + 1)
               setPrivacyAcknowledged(false)
               setMarketingConsent(false)
               setForm({ name: '', email: form.email, password: '', confirmPassword: '' })

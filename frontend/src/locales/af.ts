@@ -156,6 +156,10 @@ const af = {
     privacyNoticeVersion:
       'Privaatheidskennisgewingweergawe {{version}}. Jou bevestiging en opsionele bemarkingskeuse word aangeteken sodat ons kan wys waartoe jy ingestem het. Bemarkingstoestemming is apart van rekening-eposse en is nooit verpligtend nie.',
     invalidCredentials: 'Ongeldige e-pos/wagwoord',
+    captchaPrompt: 'Voltooi die sekuriteitskontrole om voort te gaan.',
+    captchaRequired: 'Voltooi die sekuriteitskontrole voordat jy voortgaan.',
+    captchaNotConfigured: 'Die sekuriteitskontrole is nie opgestel nie. Kontak asseblief ondersteuning.',
+    captchaFailed: 'Die sekuriteitskontrole het misluk. Probeer asseblief weer.',
     registrationFailed: 'Registrasie misluk',
     registrationSuccess: 'Registrasie suksesvol!',
     passwordMin: 'Wagwoord moet minstens 6 karakters wees',

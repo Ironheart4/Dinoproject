@@ -8,6 +8,7 @@ export interface AuthSignUpInput {
   email: string;
   password: string;
   name: string;
+  captchaToken?: string;
   /** Optional privacy evidence copied into Supabase user metadata. */
   privacy?: PrivacySignupMetadata;
 }
@@ -42,7 +43,7 @@ export interface AuthUserInfo {
 
 export interface AuthProvider {
   signUp(input: AuthSignUpInput): Promise<AuthSignUpResult>;
-  signIn(email: string, password: string): Promise<AuthSignInResult>;
+  signIn(email: string, password: string, captchaToken?: string): Promise<AuthSignInResult>;
   refresh(refreshToken: string): Promise<AuthRefreshResult>;
   getUser(accessToken: string): Promise<AuthUserInfo | null>;
   /** Permanently removes the upstream auth identity using server-side admin credentials. */

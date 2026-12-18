@@ -14,17 +14,20 @@ import { Clock, Calendar, Loader2, Search, X, MapPin, Filter } from 'lucide-reac
 // OpenLayers imports
 import Map from 'ol/Map'
 import View from 'ol/View'
-import TileLayer from 'ol/layer/Tile'
+import LayerGroup from 'ol/layer/Group'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
-import OSM from 'ol/source/OSM'
 import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import { fromLonLat } from 'ol/proj'
 import { Style, Circle, Fill, Stroke, Text } from 'ol/style'
 import Overlay from 'ol/Overlay'
+import { apply } from 'ol-mapbox-style'
 import 'ol/ol.css'
 import { getCoordinates } from '../lib/timelineMap'
+import { localizeMapStyle } from '../lib/localizedMapStyle'
+
+const BASE_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 
 interface Dinosaur {
   id: number
@@ -181,9 +184,7 @@ export default function Timeline() {
     const map = new Map({
       target: mapRef.current,
       layers: [
-        new TileLayer({
-          source: new OSM(),
-        }),
+        new LayerGroup(),
         vectorLayer,
       ],
       view: new View({
@@ -268,6 +269,37 @@ export default function Timeline() {
     }
   // The map container is rendered only after loading completes.
   }, [loading])
+
+  // Vector tiles can render translated place labels from the selected language.
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map) return
+
+    const baseMapLayer = new LayerGroup()
+    let active = true
+
+    const loadBaseMap = async () => {
+      const response = await fetch(BASE_MAP_STYLE_URL)
+      if (!response.ok) {
+        throw new Error(`Map style request failed with status ${response.status}`)
+      }
+
+      const style: unknown = await response.json()
+      await apply(baseMapLayer, localizeMapStyle(style, preferences.language), {
+        styleUrl: BASE_MAP_STYLE_URL,
+      })
+
+      if (active) map.getLayers().setAt(0, baseMapLayer)
+    }
+
+    void loadBaseMap().catch((error: unknown) => {
+      if (active) console.error('Failed to load localized map style:', error)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [loading, preferences.language])
 
   // Update markers when data changes
   useEffect(() => {

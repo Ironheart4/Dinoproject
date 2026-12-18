@@ -158,6 +158,10 @@ const de = {
     privacyNoticeVersion:
       'Version der Datenschutzhinweise {{version}}. Ihre Bestätigung und Ihre optionale Marketing-Entscheidung werden gespeichert, damit wir nachweisen können, wozu Sie eingewilligt haben. Die Marketing-Einwilligung ist unabhängig von Konto-E-Mails und niemals verpflichtend.',
     invalidCredentials: 'Ungültige E-Mail oder ungültiges Passwort',
+    captchaPrompt: 'Schließen Sie die Sicherheitsprüfung ab, um fortzufahren.',
+    captchaRequired: 'Schließen Sie zuerst die Sicherheitsprüfung ab.',
+    captchaNotConfigured: 'Die Sicherheitsprüfung ist nicht konfiguriert. Bitte wenden Sie sich an den Support.',
+    captchaFailed: 'Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
     registrationFailed: 'Registrierung fehlgeschlagen',
     registrationSuccess: 'Registrierung erfolgreich!',
     passwordMin: 'Das Passwort muss mindestens 6 Zeichen lang sein',

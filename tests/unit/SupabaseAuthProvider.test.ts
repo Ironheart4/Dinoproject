@@ -44,3 +44,45 @@ describe("SupabaseAuthProvider.deleteUser", () => {
     consoleError.mockRestore();
   });
 });
+
+describe("SupabaseAuthProvider CAPTCHA forwarding", () => {
+  it("forwards signup and login tokens to Supabase Auth", async () => {
+    const signUp = vi.fn().mockResolvedValue({
+      data: { user: { id: "u1", email: "a@b.c", identities: [{}] } },
+      error: null,
+    });
+    const signInWithPassword = vi.fn().mockResolvedValue({
+      data: {
+        user: { id: "u1", email: "a@b.c", user_metadata: {} },
+        session: { access_token: "at", refresh_token: "rt" },
+      },
+      error: null,
+    });
+    const anonClient = {
+      auth: { signUp, signInWithPassword },
+    } as unknown as SupabaseClient;
+    const adminClient = {
+      auth: { admin: { deleteUser: vi.fn() } },
+    } as unknown as SupabaseClient;
+    const provider = new SupabaseAuthProvider(anonClient, adminClient);
+
+    await provider.signUp({
+      email: "a@b.c",
+      password: "secret1",
+      name: "Ayo",
+      captchaToken: "signup-token",
+    });
+    await provider.signIn("a@b.c", "secret1", "login-token");
+
+    expect(signUp).toHaveBeenCalledWith({
+      email: "a@b.c",
+      password: "secret1",
+      options: { captchaToken: "signup-token", data: { name: "Ayo" } },
+    });
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: "a@b.c",
+      password: "secret1",
+      options: { captchaToken: "login-token" },
+    });
+  });
+});

@@ -157,6 +157,10 @@ const fr = {
     privacyNoticeVersion:
       "Version de l'avis de confidentialité {{version}}. Votre accusé de réception et votre choix facultatif de marketing sont enregistrés afin de pouvoir montrer à quoi vous avez consenti. Le consentement marketing est distinct des e-mails liés au compte et n'est jamais obligatoire.",
     invalidCredentials: 'E-mail ou mot de passe invalide',
+    captchaPrompt: 'Effectuez la vérification de sécurité pour continuer.',
+    captchaRequired: 'Effectuez la vérification de sécurité avant de continuer.',
+    captchaNotConfigured: "La vérification de sécurité n'est pas configurée. Veuillez contacter l'assistance.",
+    captchaFailed: 'La vérification de sécurité a échoué. Veuillez réessayer.',
     registrationFailed: "Échec de l'inscription",
     registrationSuccess: 'Inscription réussie !',
     passwordMin: 'Le mot de passe doit contenir au moins 6 caractères',
