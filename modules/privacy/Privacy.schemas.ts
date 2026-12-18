@@ -30,10 +30,14 @@ export const privacyExportQuerySchema = z.object({
   format: z.enum(["json", "csv"]).optional(),
 });
 
-/** Body for the privacy dashboard preference toggle. */
+/**
+ * Body for consent updates. `privacyAcknowledged` is sent by the post-OAuth
+ * onboarding step; the privacy dashboard updates marketing consent only.
+ */
 export const updateConsentBodySchema = z.object({
   marketingEmail: z.boolean(),
   policyVersion: z.string().trim().min(1).max(PRIVACY_POLICY_VERSION_MAX),
+  privacyAcknowledged: z.boolean().optional(),
 });
 
 /** Body for a new access/correction/deletion request. */

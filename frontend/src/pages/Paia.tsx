@@ -11,12 +11,12 @@ import {
   INFORMATION_OFFICER_PLACEHOLDER,
   INFORMATION_REGULATOR_COMPLAINTS_URL,
   INFORMATION_REGULATOR_URL,
-  LEGAL_ENTITY_PLACEHOLDER,
+  LEGAL_ENTITY_NAME,
   PAIA_GUIDE_URL,
   PRIVACY_CONTACT_EMAIL,
   PRIVACY_LAST_UPDATED,
   PRIVACY_POLICY_VERSION,
-  REGISTERED_ADDRESS_PLACEHOLDER,
+  REGISTERED_ADDRESS,
 } from '../lib/privacy'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -54,8 +54,8 @@ const sections: LegalSection[] = [
       <>
         <p>The body to whom requests should be addressed is:</p>
         <ul>
-          <li>Legal entity: <LegalPlaceholder>{LEGAL_ENTITY_PLACEHOLDER}</LegalPlaceholder></li>
-          <li>Registered address: <LegalPlaceholder>{REGISTERED_ADDRESS_PLACEHOLDER}</LegalPlaceholder></li>
+          <li>Legal entity: {LEGAL_ENTITY_NAME}</li>
+          <li>Registered address: {REGISTERED_ADDRESS}</li>
           <li>Information Officer: <LegalPlaceholder>{INFORMATION_OFFICER_PLACEHOLDER}</LegalPlaceholder></li>
           <li>
             Information Officer email:{' '}
@@ -73,8 +73,8 @@ const sections: LegalSection[] = [
           Information Regulator.
         </p>
         <LegalCallout title="Owner verification required" tone="warning">
-          The legal entity, address, Information Officer and contact details are placeholders. Do
-          not publish them as final until they have been verified.
+          The Information Officer name, email and telephone number are placeholders. Do not publish
+          them as final until they have been verified.
         </LegalCallout>
       </>
     ),

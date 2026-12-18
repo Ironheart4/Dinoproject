@@ -16,6 +16,7 @@
 //   /forum/*    → Community forum
 //   /dashboard  → User dashboard (requires login)
 //   /login      → Login/Register page
+//   /auth/callback → OAuth (Google/Facebook) redirect handler
 //   /forgot-password → Password recovery request
 //   /update-password → Set new password after recovery
 //
@@ -52,6 +53,7 @@ import Paia from './pages/Paia'
 import PrivacyDashboard from './pages/PrivacyDashboard'
 import ForgotPassword from './pages/ForgotPassword'
 import UpdatePassword from './pages/UpdatePassword'
+import AuthCallback from './pages/AuthCallback'
 import Splash from './pages/Splash'
 import DinoBattle from './pages/DinoBattle'
 import Settings from './pages/Settings'
@@ -85,6 +87,10 @@ export default function App() {
                   This is the first thing users see when visiting the site root
               ================================================================ */}
               <Route path="/" element={<Splash />} />
+
+              {/* OAuth callback is top-level so the provider redirect lands on a
+                  focused status page rather than a full app layout. */}
+              <Route path="/auth/callback" element={<AuthCallback />} />
               
               {/* ================================================================
                   MAIN APP ROUTES - All wrapped in MasterLayout (header + footer)

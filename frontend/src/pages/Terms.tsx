@@ -1,16 +1,15 @@
 // Terms.tsx — Terms and Conditions
-// Operational terms for using DinoProject. Bracketed placeholders must be
-// completed and reviewed by the owner; this page does not invent legal details.
+// Operational terms for using DinoProject.
 import { Link } from 'react-router-dom'
 import { FileText } from 'lucide-react'
-import LegalDocument, { LegalCallout, LegalPlaceholder } from '../components/LegalDocument'
+import LegalDocument from '../components/LegalDocument'
 import type { LegalSection } from '../components/LegalDocument'
 import {
-  LEGAL_ENTITY_PLACEHOLDER,
+  LEGAL_ENTITY_NAME,
   PRIVACY_CONTACT_EMAIL,
-  REGISTERED_ADDRESS_PLACEHOLDER,
+  REGISTERED_ADDRESS,
+  TERMS_LAST_UPDATED,
   TERMS_VERSION,
-  PRIVACY_LAST_UPDATED,
 } from '../lib/privacy'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -47,16 +46,12 @@ const sections: LegalSection[] = [
       <>
         <p>The Service is operated by:</p>
         <ul>
-          <li>Legal entity: <LegalPlaceholder>{LEGAL_ENTITY_PLACEHOLDER}</LegalPlaceholder></li>
-          <li>Registered address: <LegalPlaceholder>{REGISTERED_ADDRESS_PLACEHOLDER}</LegalPlaceholder></li>
+          <li>Legal entity: {LEGAL_ENTITY_NAME}</li>
+          <li>Registered address: {REGISTERED_ADDRESS}</li>
           <li>
             Contact: <a href={`mailto:${PRIVACY_CONTACT_EMAIL}`}>{PRIVACY_CONTACT_EMAIL}</a>
           </li>
         </ul>
-        <LegalCallout title="Owner verification required" tone="warning">
-          The legal entity and registered address are placeholders. They must be confirmed before
-          these Terms are published as final.
-        </LegalCallout>
       </>
     ),
   },
@@ -77,9 +72,10 @@ const sections: LegalSection[] = [
           or create a security risk.
         </p>
         <p>
-          The Service is intended for a general audience. The owner must confirm the minimum age
-          and any parental-consent requirements before the Service is offered to children. See the
-          children&rsquo;s section of the <Link to="/privacy">Privacy Policy</Link>.
+          The Service is intended for a general audience. You may use the Service only if you have
+          the legal capacity to agree to these Terms. If you are a minor, you may use the Service
+          only with the involvement and consent of a parent or guardian, to the extent permitted by
+          law. See the children&rsquo;s section of the <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </>
     ),
@@ -174,23 +170,32 @@ const sections: LegalSection[] = [
   {
     id: 'payments',
     title: 'Support, premium access and payments',
-    searchText: 'donation payment PayPal premium subscription refund',
+    searchText: 'donation payment PayPal premium subscription refund cancellation',
     content: (
       <>
         <p>
-          Optional support payments are processed by PayPal. DinoProject does not receive or store
-          card or bank details. Premium access is granted according to the plan shown at checkout
-          or confirmed by the project owner.
+          Optional support payments and premium purchases are processed by PayPal. DinoProject does
+          not receive or store card or bank details. Premium access is granted according to the
+          plan shown at checkout or confirmed by the project owner.
         </p>
         <p>
-          Prices, plan features and access periods may change. Any refund, cancellation or
-          chargeback policy must be confirmed by the owner and, where applicable, PayPal. The
-          current policy is:{' '}
-          <LegalPlaceholder>[REFUND AND CANCELLATION POLICY — TO BE CONFIRMED BY OWNER]</LegalPlaceholder>.
+          Prices and access periods are shown at checkout. Premium access is a one-time purchase
+          for the stated period and does not renew automatically.
         </p>
         <p>
-          You are responsible for any taxes or charges that apply to your support payment. Contact
-          us if you believe a payment was made in error.
+          Payments are generally non-refundable once access has been granted, except where a refund
+          is required by law or where DinoProject confirms that a payment was duplicated,
+          incorrectly charged or not delivered. You may cancel a subscription at any time by
+          contacting{' '}
+          <a href={`mailto:${PRIVACY_CONTACT_EMAIL}`}>{PRIVACY_CONTACT_EMAIL}</a>. Cancellation
+          ends the subscription and the associated paid access; access already paid for is not
+          automatically refunded.
+        </p>
+        <p>
+          To request a refund or report a payment error, contact us with the PayPal transaction
+          details. Your statutory rights and PayPal&rsquo;s dispute-resolution process remain
+          available. You are responsible for any taxes or charges that apply to your support
+          payment.
         </p>
       </>
     ),
@@ -270,10 +275,6 @@ const sections: LegalSection[] = [
           liability that cannot lawfully be excluded, including liability for fraud or for death or
           personal injury caused by negligence where exclusion is not permitted.
         </p>
-        <LegalCallout title="Legal review required" tone="warning">
-          Liability, consumer-protection and jurisdiction wording must be reviewed for the
-          entity&rsquo;s actual legal structure and the territories it serves.
-        </LegalCallout>
       </>
     ),
   },
@@ -324,9 +325,9 @@ const sections: LegalSection[] = [
           <a href={`mailto:${PRIVACY_CONTACT_EMAIL}`}>{PRIVACY_CONTACT_EMAIL}</a>.
         </p>
         <p>
-          If informal resolution fails, the dispute may be referred to a court or forum with
-          jurisdiction. The specific forum and any arbitration or mediation clause must be
-          confirmed by the owner&rsquo;s legal adviser.
+          If informal resolution fails, the dispute may be referred to a court or tribunal with
+          jurisdiction in the Republic of South Africa, subject to any mandatory consumer
+          protections that apply to you.
         </p>
       </>
     ),
@@ -361,17 +362,14 @@ export default function Terms() {
       subtitle="The rules for using DinoProject, including accounts, community content, AI, payments and liability."
       icon={FileText}
       version={TERMS_VERSION}
-      lastUpdated={PRIVACY_LAST_UPDATED}
+      lastUpdated={TERMS_LAST_UPDATED}
+      reviewRequired={false}
       intro={
         <>
           <p>
             These Terms govern your use of DinoProject. They are not the Privacy Policy: the{' '}
             <Link to="/privacy">Privacy Policy</Link> explains how personal information is
             processed.
-          </p>
-          <p>
-            Amber bracketed fields are placeholders that the owner and legal adviser must verify.
-            They are not final legal details.
           </p>
         </>
       }

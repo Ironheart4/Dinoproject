@@ -313,11 +313,16 @@ export async function updatePrivacyConsents(
   token: string,
   marketingEmail: boolean,
   policyVersion: string,
+  privacyAcknowledged?: boolean,
 ): Promise<ConsentState> {
   const res = await fetch(`${BASE}/api/privacy/consents`, {
     method: 'PUT',
     headers: getHeaders(token),
-    body: JSON.stringify({ marketingEmail, policyVersion }),
+    body: JSON.stringify({
+      marketingEmail,
+      policyVersion,
+      ...(privacyAcknowledged === undefined ? {} : { privacyAcknowledged }),
+    }),
   })
   if (!res.ok) throw new Error(await res.text())
   return res.json()

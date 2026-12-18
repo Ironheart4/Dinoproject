@@ -14,7 +14,6 @@ function mockProvider(overrides: Partial<AuthProvider> = {}): AuthProvider {
       accessToken: "at",
       refreshToken: "rt",
     }),
-    signOut: vi.fn().mockResolvedValue(undefined),
     refresh: vi.fn().mockResolvedValue({ accessToken: "at2", refreshToken: "rt2" }),
     getUser: vi.fn(),
     ...overrides,
@@ -23,10 +22,11 @@ function mockProvider(overrides: Partial<AuthProvider> = {}): AuthProvider {
 
 function mockRepository(overrides: Partial<AuthRepository> = {}): AuthRepository {
   return {
-    createUser: vi.fn().mockImplementation(async (d: { id: string; name: string; role: string }) => d),
     findOrCreateUser: vi.fn().mockImplementation(async (d: { id: string; name: string; role: string }) => d),
     findUserWithSubscription: vi.fn().mockResolvedValue(null),
     findUserById: vi.fn(),
+    recordRegistrationConsent: vi.fn().mockResolvedValue(undefined),
+    recordMetadataConsentIfMissing: vi.fn().mockResolvedValue(false),
     ...overrides,
   } as unknown as AuthRepository;
 }
@@ -40,16 +40,57 @@ describe("defaultDisplayName", () => {
 });
 
 describe("AuthService.register", () => {
-  it("creates the profile with the default user role", async () => {
+  it("creates or reuses the profile with the default user role", async () => {
     const repository = mockRepository();
     const result = await new AuthService(mockProvider(), repository).register({
       name: "Ayo",
       email: "a@b.c",
       password: "secret1",
     });
-    expect(repository.createUser).toHaveBeenCalledWith({ id: "u1", name: "Ayo", role: "user" });
+    expect(repository.findOrCreateUser).toHaveBeenCalledWith({ id: "u1", name: "Ayo", role: "user" });
     expect(result).toMatchObject({ id: "u1", name: "Ayo", email: "a@b.c" });
     expect(result.message).toContain("check your email");
+  });
+
+  it("uses the verified Auth UUID when the browser already has a session", async () => {
+    const provider = mockProvider({
+      getUser: vi.fn().mockResolvedValue({ id: "auth-uuid", email: "verified@b.c" }),
+    });
+    const repository = mockRepository();
+    const result = await new AuthService(provider, repository).register(
+      { name: "Ayo", email: "form@b.c", password: "secret1" },
+      "access-token",
+    );
+
+    expect(provider.signUp).not.toHaveBeenCalled();
+    expect(repository.findOrCreateUser).toHaveBeenCalledWith({
+      id: "auth-uuid",
+      name: "Ayo",
+      role: "user",
+    });
+    expect(result).toMatchObject({ id: "auth-uuid", email: "verified@b.c", message: "Registration successful!" });
+  });
+
+  it("rejects an invalid session token instead of trusting the form email", async () => {
+    const provider = mockProvider({ getUser: vi.fn().mockResolvedValue(null) });
+    await expect(
+      new AuthService(provider, mockRepository()).register(
+        { name: "A", email: "a@b.c", password: "secret1" },
+        "bad-token",
+      ),
+    ).rejects.toThrow(UnauthorizedError);
+  });
+
+  it("keeps an existing profile (including its role) when the trigger already created it", async () => {
+    const repository = mockRepository({
+      findOrCreateUser: vi.fn().mockResolvedValue({ id: "u1", name: "Existing", role: "admin" }),
+    });
+    const result = await new AuthService(mockProvider(), repository).register({
+      name: "Ayo",
+      email: "a@b.c",
+      password: "secret1",
+    });
+    expect(result).toMatchObject({ id: "u1", name: "Existing" });
   });
 
   it("propagates provider errors (such as an existing email)", async () => {
@@ -81,12 +122,9 @@ describe("AuthService.login", () => {
 });
 
 describe("AuthService.logout / refresh / me", () => {
-  it("signs out only when a token was sent, with the same message either way", async () => {
-    const provider = mockProvider();
-    const service = new AuthService(provider, mockRepository());
-    await expect(service.logout("tok")).resolves.toEqual({ message: "Logged out successfully" });
-    await expect(service.logout(undefined)).resolves.toEqual({ message: "Logged out successfully" });
-    expect(provider.signOut).toHaveBeenCalledTimes(1);
+  it("returns a stateless logout acknowledgement", async () => {
+    const service = new AuthService(mockProvider(), mockRepository());
+    await expect(service.logout()).resolves.toEqual({ message: "Logged out successfully" });
   });
 
   it("refresh returns the new token pair", async () => {

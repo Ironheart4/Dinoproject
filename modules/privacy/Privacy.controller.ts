@@ -23,7 +23,7 @@ export class PrivacyController {
 
   updateConsents = asyncHandler(async (req: Request, res: Response): Promise<void> => {
     const userId = requireUserId(req);
-    res.json(await this.service.updateMarketingConsent(userId, req.body as UpdateConsentBody));
+    res.json(await this.service.updateConsents(userId, req.body as UpdateConsentBody));
   });
 
   exportData = asyncHandler(async (req: Request, res: Response): Promise<void> => {

@@ -27,6 +27,19 @@ function readPrivacyMetadata(metadata: Record<string, unknown> | undefined): Pri
   return Object.keys(privacy).length > 0 ? privacy : undefined;
 }
 
+/**
+ * Display-name fallback for any provider. OAuth metadata varies by provider and is not
+ * guaranteed, so each candidate is checked before use.
+ */
+function readDisplayName(metadata: Record<string, unknown> | undefined): string | undefined {
+  if (!metadata) return undefined;
+  for (const key of ["name", "full_name", "user_name", "preferred_username"]) {
+    const value = metadata[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
 export class SupabaseAuthProvider implements AuthProvider {
   constructor(private readonly supabase: SupabaseClient) {}
 
@@ -54,6 +67,11 @@ export class SupabaseAuthProvider implements AuthProvider {
       throw new BadRequestError(error.message);
     }
     if (!data.user) throw new BadRequestError("Registration failed");
+    // Supabase returns a user with no identities when the email is already
+    // registered. Never use that response as a new profile UUID.
+    if (data.user.identities && data.user.identities.length === 0) {
+      throw new BadRequestError("User already registered");
+    }
     return { userId: data.user.id, email: data.user.email };
   }
 
@@ -64,18 +82,15 @@ export class SupabaseAuthProvider implements AuthProvider {
       throw new UnauthorizedError("Invalid credentials");
     }
     if (!data.user || !data.session) throw new UnauthorizedError("Login failed");
+    const metadata = data.user.user_metadata as Record<string, unknown> | undefined;
     return {
       userId: data.user.id,
       email: data.user.email,
-      nameFromMetadata: data.user.user_metadata?.name as string | undefined,
-      privacyMetadata: readPrivacyMetadata(data.user.user_metadata as Record<string, unknown> | undefined),
+      nameFromMetadata: readDisplayName(metadata),
+      privacyMetadata: readPrivacyMetadata(metadata),
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
     };
-  }
-
-  async signOut(): Promise<void> {
-    await this.supabase.auth.signOut();
   }
 
   async refresh(refreshToken: string): Promise<AuthRefreshResult> {
@@ -90,10 +105,12 @@ export class SupabaseAuthProvider implements AuthProvider {
   async getUser(accessToken: string): Promise<AuthUserInfo | null> {
     const { data: { user }, error } = await this.supabase.auth.getUser(accessToken);
     if (error || !user) return null;
+    const metadata = user.user_metadata as Record<string, unknown> | undefined;
     return {
       id: user.id,
       email: user.email,
-      name: user.user_metadata?.name as string | undefined,
+      name: readDisplayName(metadata),
+      privacyMetadata: readPrivacyMetadata(metadata),
     };
   }
 }

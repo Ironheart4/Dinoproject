@@ -48,6 +48,8 @@ CLAUDE.local.md
 
 # Local agentic programming kit
 agents-and-codebase-guidelines/
+.agents/
+skills-lock.json
 
 # Local agent instructions and Claude configuration
 AGENTS.md
@@ -56,4 +58,5 @@ CLAUDE.md
 
 # Internal development documentation
 RUN.md
-docs/api-reference.md
+docs/
+POPIA_PRODUCTION_VERIFICATION_REPORT.md

@@ -12,11 +12,11 @@ import {
   INFORMATION_OFFICER_PLACEHOLDER,
   INFORMATION_REGULATOR_COMPLAINTS_URL,
   INFORMATION_REGULATOR_URL,
-  LEGAL_ENTITY_PLACEHOLDER,
+  LEGAL_ENTITY_NAME,
   PRIVACY_CONTACT_EMAIL,
   PRIVACY_LAST_UPDATED,
   PRIVACY_POLICY_VERSION,
-  REGISTERED_ADDRESS_PLACEHOLDER,
+  REGISTERED_ADDRESS,
   RETENTION_PLACEHOLDER,
 } from '../lib/privacy'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
@@ -34,8 +34,8 @@ const sections: LegalSection[] = [
           the responsible party is:
         </p>
         <ul>
-          <li>Legal entity: <LegalPlaceholder>{LEGAL_ENTITY_PLACEHOLDER}</LegalPlaceholder></li>
-          <li>Registered address: <LegalPlaceholder>{REGISTERED_ADDRESS_PLACEHOLDER}</LegalPlaceholder></li>
+          <li>Legal entity: {LEGAL_ENTITY_NAME}</li>
+          <li>Registered address: {REGISTERED_ADDRESS}</li>
           <li>Information Officer: <LegalPlaceholder>{INFORMATION_OFFICER_PLACEHOLDER}</LegalPlaceholder></li>
           <li>
             Information Officer email:{' '}
@@ -53,9 +53,9 @@ const sections: LegalSection[] = [
           channel.
         </p>
         <LegalCallout title="Owner verification required" tone="warning">
-          The legal entity, address, Information Officer and telephone number are placeholders.
-          They must not be published as final until the owner has verified them and, where
-          applicable, registered the Information Officer with the Information Regulator.
+          The Information Officer name, email and telephone number are placeholders. They must not
+          be published as final until the owner has verified them and, where applicable, registered
+          the Information Officer with the Information Regulator.
         </LegalCallout>
       </>
     ),

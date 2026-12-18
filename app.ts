@@ -45,6 +45,11 @@ export function createApp(deps: AppDependencies) {
   const app = express();
   const { getPrisma, authMiddleware, adminMiddleware } = deps;
 
+  // Render terminates TLS at exactly one proxy hop. Trusting that hop makes
+  // `req.ip` the real client address for rate limiting. Do not use `true`:
+  // that would let clients spoof `X-Forwarded-For`.
+  app.set("trust proxy", 1);
+
   app.use(cors(createCorsOptions()));
   app.use(helmet({
     contentSecurityPolicy: {

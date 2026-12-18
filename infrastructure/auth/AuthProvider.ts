@@ -36,12 +36,13 @@ export interface AuthUserInfo {
   id: string;
   email?: string;
   name?: string;
+  /** Privacy evidence copied into Supabase user metadata at registration, if present. */
+  privacyMetadata?: PrivacySignupMetadata;
 }
 
 export interface AuthProvider {
   signUp(input: AuthSignUpInput): Promise<AuthSignUpResult>;
   signIn(email: string, password: string): Promise<AuthSignInResult>;
-  signOut(): Promise<void>;
   refresh(refreshToken: string): Promise<AuthRefreshResult>;
   getUser(accessToken: string): Promise<AuthUserInfo | null>;
 }

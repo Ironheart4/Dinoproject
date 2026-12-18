@@ -13,7 +13,6 @@ function provider(overrides: Partial<AuthProvider> = {}): AuthProvider {
   return {
     signUp: vi.fn().mockResolvedValue({ userId: "u1", email: "a@b.c" }),
     signIn: vi.fn().mockResolvedValue({ userId: "u1", email: "a@b.c", nameFromMetadata: "Ayo", accessToken: "at", refreshToken: "rt" }),
-    signOut: vi.fn().mockResolvedValue(undefined),
     refresh: vi.fn().mockResolvedValue({ accessToken: "at2", refreshToken: "rt2" }),
     getUser: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.c", name: "Ayo" }),
     ...overrides,
@@ -24,8 +23,6 @@ function buildApp(prisma: unknown, authProvider: AuthProvider = provider(), auth
   const getPrisma = () => prisma as never;
   const app = express();
   app.use(express.json());
-  const users = { findOrCreateUser: vi.fn() };
-  void users;
   app.use(
     createAuthRouter({
       getPrisma,
@@ -78,17 +75,49 @@ describe("auth routes: validation (legacy messages)", () => {
 
 describe("auth routes: flows", () => {
   it("registers a user and returns 201", async () => {
-    const prisma = { user: { create: vi.fn().mockImplementation(async ({ data }) => data) } };
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(async ({ data }) => data),
+      },
+    };
     const res = await request(buildApp(prisma)).post("/api/auth/register").send({ name: "Ayo", email: "a@b.c", password: "secret1" });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ id: "u1", name: "Ayo", email: "a@b.c" });
   });
 
-  it("returns 400 when the profile row already exists", async () => {
-    const prisma = { user: { create: vi.fn().mockRejectedValue(Object.assign(new Error("dup"), { code: "P2002" })) } };
+  it("reuses the trigger-created profile instead of failing on a duplicate insert", async () => {
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: "u1", name: "Existing", role: "admin" }),
+        create: vi.fn(),
+      },
+    };
     const res = await request(buildApp(prisma)).post("/api/auth/register").send({ name: "Ayo", email: "a@b.c", password: "secret1" });
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "User already exists" });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: "u1", name: "Existing", email: "a@b.c" });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("registers from an existing browser session without a second Supabase sign-up", async () => {
+    const up = provider({
+      getUser: vi.fn().mockResolvedValue({ id: "u2", email: "verified@b.c" }),
+    });
+    const prisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: "u2", name: "Existing", role: "user" }),
+      },
+    };
+
+    const res = await request(buildApp(prisma, up))
+      .post("/api/auth/register")
+      .set("Authorization", "Bearer access-token")
+      .send({ name: "Ayo", email: "form@b.c", password: "secret1" });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: "u2", email: "verified@b.c" });
+    expect(up.signUp).not.toHaveBeenCalled();
   });
 
   it("surfaces provider errors with their status", async () => {

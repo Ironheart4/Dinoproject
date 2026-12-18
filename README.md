@@ -90,6 +90,18 @@ because the API stores public URLs. Set `SUPABASE_SERVICE_KEY` on the backend wh
 bucket does not allow server-side uploads with the anonymous key. Never expose that key
 to either frontend.
 
+## 🔐 Social sign-in
+
+Google and Facebook sign-in use Supabase OAuth and return to `/auth/callback`.
+First-time provider users confirm the privacy notice there before entering the app.
+The provider dashboards and Supabase redirect URLs must be configured manually before
+those flows can work. Provider credentials stay in Supabase; the
+frontend only uses the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+## 📚 Documentation
+
+- [DEVELOPER_NOTES.md](DEVELOPER_NOTES.md) — project structure, history and implementation notes.
+
 ## 🔒 Security
 
 - Rate limiting on all endpoints

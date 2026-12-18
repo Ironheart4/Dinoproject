@@ -8,7 +8,7 @@ access/correction/deletion request tracking.
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/privacy/consents` | authenticated | Current marketing consent and notice-acknowledgement state. |
-| PUT | `/api/privacy/consents` | authenticated | Record an opt-in/opt-out of optional marketing email. |
+| PUT | `/api/privacy/consents` | authenticated | Record marketing consent and, after OAuth onboarding, the privacy-notice acknowledgement. |
 | GET | `/api/privacy/export` | authenticated | Download the caller's personal data as a JSON attachment. |
 | GET | `/api/privacy/requests` | authenticated | List the caller's privacy requests (internal notes excluded). |
 | POST | `/api/privacy/requests` | authenticated | Submit an access, correction or deletion request. |

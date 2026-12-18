@@ -14,7 +14,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 5000
+        value: 10000
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
@@ -26,7 +26,7 @@ services:
       - key: SUPABASE_PROFILE_BUCKET
         value: profile-pictures
       - key: ALLOWED_ORIGINS
-        value: https://dinoproject.vercel.app,https://dinoproject-admin.vercel.app
+        value: https://dinoproject.vercel.app,https://dinoproject-admin.vercel.app,http://localhost:5173,http://localhost:5174
       - key: FRONTEND_URL
         value: https://dinoproject.vercel.app
       - key: PAYPAL_CLIENT_ID

@@ -31,6 +31,8 @@ type LegalDocumentProps = {
   icon: LucideIcon
   version: string
   lastUpdated: string
+  /** Shows the publication-review badge. Defaults to true for documents with open placeholders. */
+  reviewRequired?: boolean
   intro: ReactNode
   sections: LegalSection[]
   relatedLinks?: LegalRelatedLink[]
@@ -47,6 +49,7 @@ export default function LegalDocument({
   icon: Icon,
   version,
   lastUpdated,
+  reviewRequired = true,
   intro,
   sections,
   relatedLinks = [],
@@ -92,9 +95,11 @@ export default function LegalDocument({
               <span className="rounded-full border border-gray-600 bg-gray-800 px-3 py-1 text-gray-300">
                 Last updated {lastUpdated}
               </span>
-              <span className="rounded-full border border-amber-700/60 bg-amber-900/20 px-3 py-1 text-amber-300">
-                Owner review required before publication
-              </span>
+              {reviewRequired && (
+                <span className="rounded-full border border-amber-700/60 bg-amber-900/20 px-3 py-1 text-amber-300">
+                  Owner review required before publication
+                </span>
+              )}
             </div>
           </div>
         </div>

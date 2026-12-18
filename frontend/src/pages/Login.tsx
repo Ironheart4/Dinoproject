@@ -4,9 +4,22 @@
 // - On successful login, redirects to home and session is managed globally by AuthProvider
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../lib/auth'
+import { useAuth, type OAuthProvider } from '../lib/auth'
 import { PRIVACY_POLICY_VERSION } from '../lib/privacy'
 import { Dna, UserPlus, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react'
+import { FaFacebook } from 'react-icons/fa'
+import { FcGoogle } from 'react-icons/fc'
+import type { IconType } from 'react-icons'
+
+const SOCIAL_PROVIDERS: Array<{
+  id: OAuthProvider
+  label: string
+  Icon: IconType
+  iconClassName: string
+}> = [
+  { id: 'google', label: 'Google', Icon: FcGoogle, iconClassName: '' },
+  { id: 'facebook', label: 'Facebook', Icon: FaFacebook, iconClassName: 'text-[#1877F2]' },
+]
 
 export default function Login() {
   const [mode, setMode] = useState<'login' | 'register'>('login')
@@ -15,6 +28,7 @@ export default function Login() {
   const [success, setSuccess] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [socialLoading, setSocialLoading] = useState<OAuthProvider | null>(null)
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
   const [marketingConsent, setMarketingConsent] = useState(false)
   const auth = useAuth()
@@ -77,6 +91,26 @@ export default function Login() {
     }
   }
 
+  async function socialLogin(provider: OAuthProvider) {
+    setError(null)
+    setSuccess(null)
+    setSocialLoading(provider)
+    try {
+      const result = await auth.loginWithProvider(provider)
+      if (!result.success) {
+        setError(result.error || 'Social sign-in could not be started')
+        setSocialLoading(null)
+      }
+      // On success the browser is redirected to the provider. Keep the button
+      // busy so the form cannot be submitted twice during the redirect.
+    } catch {
+      setError('Social sign-in could not be started')
+      setSocialLoading(null)
+    }
+  }
+
+  const busy = loading || socialLoading !== null
+
   return (
     <div className="max-w-md mx-auto px-3 sm:px-4">
       <div className="bg-gray-800 rounded-xl sm:rounded-2xl shadow-lg p-4 sm:p-6 md:p-8">
@@ -92,7 +126,7 @@ export default function Login() {
                 placeholder="Enter your name"
                 value={form.name} 
                 onChange={e => setForm({ ...form, name: e.target.value })} 
-                disabled={loading}
+                disabled={busy}
               />
             </div>
           )}
@@ -104,7 +138,7 @@ export default function Login() {
               placeholder="Enter your email"
               value={form.email} 
               onChange={e => setForm({ ...form, email: e.target.value })} 
-              disabled={loading}
+              disabled={busy}
             />
           </div>
           <div>
@@ -116,7 +150,7 @@ export default function Login() {
                 placeholder="Enter your password"
                 value={form.password} 
                 onChange={e => setForm({ ...form, password: e.target.value })} 
-                disabled={loading}
+                disabled={busy}
               />
               <button
                 type="button"
@@ -153,7 +187,7 @@ export default function Login() {
                 placeholder="Confirm your password"
                 value={form.confirmPassword} 
                 onChange={e => setForm({ ...form, confirmPassword: e.target.value })} 
-                disabled={loading}
+                disabled={busy}
               />
               {form.confirmPassword && form.password !== form.confirmPassword && (
                 <p className="text-red-400 text-xs mt-1">Passwords do not match</p>
@@ -176,7 +210,7 @@ export default function Login() {
                     type="checkbox"
                     checked={privacyAcknowledged}
                     onChange={(event) => setPrivacyAcknowledged(event.target.checked)}
-                    disabled={loading}
+                    disabled={busy}
                     required
                     className="mt-1 h-4 w-4 rounded border-gray-500"
                   />
@@ -207,7 +241,7 @@ export default function Login() {
                     type="checkbox"
                     checked={marketingConsent}
                     onChange={(event) => setMarketingConsent(event.target.checked)}
-                    disabled={loading}
+                    disabled={busy}
                     className="mt-1 h-4 w-4 rounded border-gray-500"
                   />
                   <span className="text-sm text-gray-300">
@@ -233,7 +267,7 @@ export default function Login() {
             <button 
               className="w-full px-4 py-3 bg-primary hover:bg-green-600 disabled:bg-gray-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2" 
               type="submit"
-              disabled={loading}
+              disabled={busy}
             >
               {loading ? (
                 <><Loader2 size={20} className="animate-spin" /> {mode === 'login' ? 'Signing In...' : 'Creating Account...'}</>
@@ -243,6 +277,49 @@ export default function Login() {
             </button>
           </div>
         </form>
+
+        <div className="mt-5 sm:mt-6">
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <div className="h-px flex-1 bg-gray-700" />
+            <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">
+              Or continue with
+            </span>
+            <div className="h-px flex-1 bg-gray-700" />
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {SOCIAL_PROVIDERS.map(({ id, label, Icon, iconClassName }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => void socialLogin(id)}
+                disabled={busy}
+                aria-label={`Continue with ${label}`}
+                title={`Continue with ${label}`}
+                className="flex items-center justify-center gap-2 rounded-lg border border-gray-600 bg-gray-700/60 px-3 py-2.5 text-sm font-medium text-gray-200 transition hover:border-gray-500 hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {socialLoading === id ? (
+                  <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Icon size={18} className={iconClassName} aria-hidden="true" />
+                )}
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-500">
+            By continuing you agree to our{' '}
+            <Link to="/terms" className="text-green-400 hover:underline">
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link to="/privacy" className="text-green-400 hover:underline">
+              Privacy Policy
+            </Link>
+            . Social sign-in uses the same DinoProject account and session; provider accounts are
+            never merged by email address.
+          </p>
+        </div>
+
         <p className="mt-6 text-sm text-center text-gray-400">
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
           <button 
@@ -255,7 +332,7 @@ export default function Login() {
               setMarketingConsent(false)
               setForm({ name: '', email: form.email, password: '', confirmPassword: '' })
             }}
-            disabled={loading}
+            disabled={busy}
           >
             {mode === 'login' ? 'Register' : 'Login'}
           </button>

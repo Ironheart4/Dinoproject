@@ -1,4 +1,4 @@
-import { NotFoundError } from "../../core/errors";
+import { NotFoundError, UnauthorizedError } from "../../core/errors";
 import { logger } from "../../core/logger";
 import type { AuthProvider } from "../../infrastructure/auth/AuthProvider";
 import type { AuthRepository } from "./Auth.repository";
@@ -22,7 +22,22 @@ export class AuthService {
     private readonly repository: AuthRepository,
   ) {}
 
-  async register(input: RegisterBody) {
+  /**
+   * Registers an email/password account. When the browser has already created the Supabase
+   * user and sends its access token, the verified Auth UUID is used and no second sign-up is
+   * attempted. The profile insert is idempotent because the database trigger may already have
+   * created the row; `findOrCreateUser` then returns the existing profile without changing it.
+   */
+  async register(input: RegisterBody, accessToken?: string) {
+    if (accessToken) {
+      const authUser = await this.provider.getUser(accessToken);
+      if (!authUser) throw new UnauthorizedError("Invalid token");
+      return this.completeRegistration(
+        { id: authUser.id, name: input.name, email: authUser.email, message: "Registration successful!" },
+        input,
+      );
+    }
+
     const signedUp = await this.provider.signUp({
       email: input.email,
       password: input.password,
@@ -33,15 +48,25 @@ export class AuthService {
         marketingConsent: input.marketingConsent,
       },
     });
-    const user = await this.repository.createUser({
-      id: signedUp.userId,
-      name: input.name,
+    return this.completeRegistration(
+      { id: signedUp.userId, name: input.name, email: signedUp.email, message: REGISTERED_MESSAGE },
+      input,
+    );
+  }
+
+  private async completeRegistration(
+    account: { id: string; name: string; email: string | undefined; message: string },
+    input: RegisterBody,
+  ) {
+    const user = await this.repository.findOrCreateUser({
+      id: account.id,
+      name: account.name,
       role: DEFAULT_ROLE,
     });
 
     // Consent evidence must not block account creation if the new table has not
     // been migrated yet. The failure is logged and retried from Supabase metadata
-    // on the next login.
+    // on the next authenticated request.
     try {
       await this.repository.recordRegistrationConsent(user.id, input);
     } catch (error) {
@@ -51,7 +76,12 @@ export class AuthService {
       });
     }
 
-    return { id: user.id, name: user.name, email: signedUp.email, message: REGISTERED_MESSAGE };
+    return {
+      id: user.id,
+      name: user.name ?? account.name,
+      email: account.email,
+      message: account.message,
+    };
   }
 
   async login(input: LoginBody) {
@@ -81,11 +111,13 @@ export class AuthService {
   }
 
   /**
-   * Ends the session on the Supabase client. Access tokens are stateless JWTs and stay valid until they expire;
+   * Stateless logout acknowledgement. The browser revokes its own Supabase
+   * refresh token with `supabase.auth.signOut()`. The server must not call
+   * `signOut()` on the shared client: it has no per-request session and could
+   * affect another request. Access tokens remain stateless JWTs until expiry;
    * revoking one earlier would need a Supabase admin sign-out (not done here).
    */
-  async logout(accessToken: string | undefined) {
-    if (accessToken) await this.provider.signOut();
+  async logout() {
     return { message: "Logged out successfully" };
   }
 

@@ -1,5 +1,5 @@
 import type { PrismaClient, Subscription, User } from "@prisma/client";
-import { BadRequestError, ServiceUnavailableError } from "../../core/errors";
+import { ServiceUnavailableError } from "../../core/errors";
 
 export type UserWithSubscription = User & { subscription: Subscription | null };
 
@@ -54,31 +54,47 @@ export class AuthRepository {
     });
   }
 
-  /** Creates the profile row. A duplicate id returns 400 `User already exists` (kept from the old route). */
-  async createUser(data: NewUser): Promise<User> {
-    try {
-      return await this.requirePrisma().user.create({ data });
-    } catch (error) {
-      if (isUniqueViolation(error)) throw new BadRequestError("User already exists");
-      throw error;
-    }
-  }
-
   /**
-   * Returns the profile row, creating it on first sight (covers users who signed up but whose
-   * profile insert failed). Safe under two simultaneous first requests.
+   * Returns the profile row, creating it only when the database trigger has not already done so.
+   * The `auth.users` trigger normally creates `public.users` first, so a duplicate insert is an
+   * expected race, not a failed registration: on a unique violation (or an insert that yields no
+   * row) the existing profile is loaded by the Auth user's UUID and returned unchanged. Existing
+   * names, profile fields and roles are never overwritten.
    */
   async findOrCreateUser(data: NewUser): Promise<User> {
     const existing = await this.findUserById(data.id);
     if (existing) return existing;
+
+    let insertError: unknown;
     try {
-      return await this.requirePrisma().user.create({ data });
+      const created = await this.requirePrisma().user.create({ data });
+      if (created) return created;
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      const raced = await this.findUserById(data.id);
-      if (raced) return raced;
-      throw error;
+      insertError = error;
     }
+
+    const raced = await this.findUserById(data.id);
+    if (raced) return raced;
+
+    if (insertError) throw insertError;
+    throw new ServiceUnavailableError("Could not create user profile");
+  }
+
+  /**
+   * Fills a missing display name from verified Auth metadata. Only a null or
+   * empty profile name is changed; an existing name is never overwritten. The
+   * provider value is trimmed to the database column limit.
+   */
+  async backfillMissingName(id: string, name: string): Promise<string | null> {
+    const clean = name.trim().slice(0, 100);
+    if (!clean) return null;
+
+    const result = await this.requirePrisma().user.updateMany({
+      where: { id, OR: [{ name: null }, { name: "" }] },
+      data: { name: clean },
+    });
+    return result.count > 0 ? clean : null;
   }
 
   /**

@@ -19,10 +19,18 @@ Routes (see `docs/api-reference.md`):
 Rules:
 - Registration checks, in order: name, email and password present; password at least 6 characters; email contains `@`;
   name at most 100 characters (database limit).
-- A user who signed up but has no profile row gets one on first login or first authenticated request
-  (`AuthRepository.findOrCreateUser`, safe under concurrent first requests).
-- Duplicate profile rows return 400 `User already exists`.
+- An `AFTER INSERT` trigger on `auth.users` normally creates the `public.users` profile with the same UUID. The
+  application treats profile creation as idempotent (`AuthRepository.findOrCreateUser`): a duplicate insert is loaded
+  by the Auth UUID instead of being treated as a registration failure. Existing names, profile fields and roles are
+  never overwritten.
+- The browser sends its Supabase access token to `POST /api/auth/register` after sign-up. The backend then uses the
+  verified Auth UUID and does not run a second `signUp`. Direct clients without a token still use the Supabase sign-up
+  path and the same idempotent profile creation.
+- OAuth users (Google, Facebook) are provisioned by the database trigger and loaded on the first
+  authenticated request; no client-supplied provider metadata is required. A null or empty display name
+  is filled once from verified provider metadata; a stored name is never replaced.
 - Logout calls Supabase `signOut` on the server client. Access tokens are stateless JWTs and stay valid until they
   expire; revoking them early would need a Supabase admin sign-out.
 - The `authMiddleware` (`middleware/auth.ts`) verifies the bearer token through `AuthProvider` and loads or creates the
-  profile through `AuthRepository`.
+  profile through `AuthRepository`. It also copies registration privacy metadata from Supabase once, without
+  overwriting existing consent rows.

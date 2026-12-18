@@ -8,8 +8,9 @@
  * DinoProject owner before these pages are published as final legal documents.
  */
 export const PRIVACY_POLICY_VERSION = "2026-11-26";
-export const TERMS_VERSION = "2026-11-26";
+export const TERMS_VERSION = "2026-12-08";
 export const PRIVACY_LAST_UPDATED = "26 November 2026";
+export const TERMS_LAST_UPDATED = "8 December 2026";
 
 /** Existing project contact. The owner should confirm a dedicated privacy address. */
 export const PRIVACY_CONTACT_EMAIL = "dinoprojectoriginal@gmail.com";
@@ -18,8 +19,9 @@ export const INFORMATION_REGULATOR_URL = "https://inforegulator.org.za";
 export const INFORMATION_REGULATOR_COMPLAINTS_URL = "https://inforegulator.org.za/complaints/";
 export const PAIA_GUIDE_URL = "https://inforegulator.org.za/paia/";
 
-export const LEGAL_ENTITY_PLACEHOLDER = "[LEGAL ENTITY NAME — TO BE CONFIRMED BY OWNER]";
-export const REGISTERED_ADDRESS_PLACEHOLDER = "[REGISTERED ADDRESS — TO BE CONFIRMED BY OWNER]";
+/** Owner-confirmed legal identity used across the Terms, Privacy Policy and PAIA manual. */
+export const LEGAL_ENTITY_NAME = "Ayomide Mathins";
+export const REGISTERED_ADDRESS = "oduwoleayomide42@gmail.com";
 export const INFORMATION_OFFICER_PLACEHOLDER = "[INFORMATION OFFICER NAME — TO BE CONFIRMED BY OWNER]";
 export const INFORMATION_OFFICER_EMAIL_PLACEHOLDER =
   "[INFORMATION OFFICER EMAIL — TO BE CONFIRMED BY OWNER]";

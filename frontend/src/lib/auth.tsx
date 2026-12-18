@@ -51,6 +51,19 @@ type RegistrationPrivacy = {
   privacyNoticeVersion: string
 }
 
+/** Social providers configured in Supabase Auth. */
+export type OAuthProvider = 'google' | 'facebook'
+
+/** Display-name fallback that never assumes a provider supplied a name or email. */
+function sessionDisplayName(session: Session): string {
+  const metadata = session.user.user_metadata as Record<string, unknown> | undefined
+  for (const key of ['name', 'full_name', 'user_name', 'preferred_username']) {
+    const value = metadata?.[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return session.user.email?.split('@')[0] || 'User'
+}
+
 /** Shape of the auth context - what components can access */
 type AuthContextType = {
   isAdmin: boolean    // Quick check: is user an admin?
@@ -59,6 +72,7 @@ type AuthContextType = {
   user: UserData | null     // User profile data
   loading: boolean          // True while checking auth state
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
+  loginWithProvider: (provider: OAuthProvider) => Promise<{ success: boolean; error?: string }>
   register: (
     name: string,
     email: string,
@@ -140,24 +154,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
         if (res.ok) {
           const userData = await res.json()
-          // Store combined user data
+          const role = typeof userData.role === 'string' ? userData.role : 'user'
+          // Store combined user data. The Auth UUID is authoritative; a blank
+          // profile name (possible for provider-first registrations) falls back
+          // to safe metadata without changing the stored profile.
           setUser({
-            id: userData.id,
-            name: userData.name,
-            email: userData.email || session.user.email || '',
-            role: userData.role,
+            id: session.user.id,
+            name: (typeof userData.name === 'string' && userData.name.trim()) || sessionDisplayName(session),
+            email: (typeof userData.email === 'string' && userData.email) || session.user.email || '',
+            role,
           })
           // Set permission flags
-          const isAdminUser = userData.role === 'admin'
+          const isAdminUser = role === 'admin'
           setIsAdmin(isAdminUser)
           // Admins automatically get premium features
           setIsPremium(isAdminUser || userData.subscription?.status === 'active')
         } else {
-          // User exists in Supabase but not yet in our DB
-          // Use basic info from Supabase until backend creates their record
+          // User exists in Supabase but the profile is not available yet.
+          // Keep the session usable with safe display defaults until the
+          // backend profile lookup succeeds on a later request.
           setUser({
             id: session.user.id,
-            name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'User',
+            name: sessionDisplayName(session),
             email: session.user.email || '',
             role: 'user',
           })
@@ -166,10 +184,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err) {
         console.error('Failed to fetch user data:', err)
-        // Fallback to Supabase user data on network error
+        // Fallback to Auth data on network error. Never overwrite the profile.
         setUser({
           id: session.user.id,
-          name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'User',
+          name: sessionDisplayName(session),
           email: session.user.email || '',
           role: 'user',
         })
@@ -215,6 +233,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   // ============================================================================
+  // SOCIAL LOGIN FUNCTION
+  // Starts Supabase's OAuth redirect. The provider returns to /auth/callback,
+  // where the shared AuthProvider listener loads the profile by Auth UUID.
+  // ============================================================================
+  async function loginWithProvider(provider: OAuthProvider): Promise<{ success: boolean; error?: string }> {
+    try {
+      const redirectTo = `${window.location.origin}/auth/callback`
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo,
+          // Facebook requires an explicit email request; the other providers
+          // use the scopes configured in Supabase/provider dashboards.
+          ...(provider === 'facebook' ? { scopes: 'email public_profile' } : {}),
+        },
+      })
+
+      if (error) return { success: false, error: error.message }
+
+      // The browser is redirected to the provider now. The callback page
+      // handles success, cancellation and provider errors.
+      return { success: true }
+    } catch (err: any) {
+      console.error('Social login error', err)
+      return { success: false, error: err.message || 'Social login failed' }
+    }
+  }
+
+  // ============================================================================
   // REGISTER FUNCTION
   // Creates new user in Supabase auth + our database
   // ============================================================================
@@ -252,29 +299,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: 'Registration failed' }
       }
 
-      // Also create user in our database via backend
-      // This ensures we have their record for roles, favorites, etc.
-      const API = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-      try {
-        await fetch(`${API}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name,
-            email,
-            password,
-            ...(privacy
-              ? {
-                  privacyAcknowledged: privacy.privacyAcknowledged,
-                  marketingConsent: privacy.marketingConsent,
-                  privacyNoticeVersion: privacy.privacyNoticeVersion,
-                }
-              : {}),
-          }),
-        })
-      } catch (e) {
-        // If backend call fails, user will be created on first login
-        console.log('Backend user creation deferred to first login')
+      // When Supabase returned a session, ask the backend to record consent and
+      // confirm the profile row. The bearer token makes the backend use the
+      // verified Auth UUID instead of signing the user up a second time. If email
+      // confirmation is pending there is no token: the database trigger creates
+      // the profile and the metadata consent is copied on the first authenticated
+      // request.
+      const accessToken = data.session?.access_token
+      if (accessToken) {
+        const API = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+        try {
+          await fetch(`${API}/api/auth/register`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({
+              name,
+              email,
+              password,
+              ...(privacy
+                ? {
+                    privacyAcknowledged: privacy.privacyAcknowledged,
+                    marketingConsent: privacy.marketingConsent,
+                    privacyNoticeVersion: privacy.privacyNoticeVersion,
+                  }
+                : {}),
+            }),
+          })
+        } catch (e) {
+          // The trigger already created the profile; retry happens on a later request.
+          console.log('Backend profile sync deferred to first authenticated request')
+        }
       }
 
       // Check if email confirmation is required (Supabase setting)
@@ -299,19 +356,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function logout(): Promise<void> {
     try {
       await supabase.auth.signOut()
+    } catch (err) {
+      // Even if the refresh token has already expired, clear local state so the
+      // app returns to a signed-out state.
+      console.error('Logout error', err)
+    } finally {
       localStorage.removeItem('token')
       setToken(null)
       setUser(null)
       setIsAdmin(false)
       setIsPremium(false)
-    } catch (err) {
-      console.error('Logout error', err)
     }
   }
 
   // Provide auth state and functions to all children
   return (
-    <AuthContext.Provider value={{ isAdmin, isPremium, token, user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ isAdmin, isPremium, token, user, loading, login, loginWithProvider, register, logout }}>
       {children}
     </AuthContext.Provider>
   )

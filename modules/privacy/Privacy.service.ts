@@ -138,21 +138,50 @@ export class PrivacyService {
     return summarizeConsents(await this.repository.findConsents(userId));
   }
 
-  async updateMarketingConsent(
+  /**
+   * Updates marketing consent and, when supplied, records the privacy-notice
+   * acknowledgement required for provider sign-up. Acknowledgement rows are
+   * append-only evidence: an existing acknowledgement is never duplicated or
+   * withdrawn by this method.
+   */
+  async updateConsents(
     userId: string,
     input: UpdateConsentBody,
     now: Date = new Date(),
   ): Promise<ConsentState> {
-    await this.repository.createConsents([
-      {
+    const current = await this.getConsentState(userId);
+    const source = input.privacyAcknowledged === undefined
+      ? "privacy_dashboard"
+      : "oauth_onboarding";
+    const rows: Array<{
+      userId: string;
+      consentType: string;
+      granted: boolean;
+      policyVersion: string;
+      source: string;
+      withdrawnAt?: Date | null;
+    }> = [];
+
+    if (input.privacyAcknowledged && !current.privacyNoticeAcknowledged.acknowledged) {
+      rows.push({
         userId,
-        consentType: "marketing_email",
-        granted: input.marketingEmail,
+        consentType: "privacy_notice_acknowledged",
+        granted: true,
         policyVersion: input.policyVersion,
-        source: "privacy_dashboard",
-        withdrawnAt: input.marketingEmail ? null : now,
-      },
-    ]);
+        source,
+      });
+    }
+
+    rows.push({
+      userId,
+      consentType: "marketing_email",
+      granted: input.marketingEmail,
+      policyVersion: input.policyVersion,
+      source,
+      withdrawnAt: input.marketingEmail ? null : now,
+    });
+
+    await this.repository.createConsents(rows);
     return this.getConsentState(userId);
   }
 
