@@ -4,8 +4,11 @@
 // - Groups dinosaurs by time period and allows searching, hovering, and navigation to details
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { usePreferences } from '../lib/PreferencesProvider'
+import { formatLength, formatWeight } from '../lib/measurements'
 import { Clock, Calendar, Loader2, Search, X, MapPin, Filter } from 'lucide-react' 
 
 // OpenLayers imports
@@ -21,6 +24,7 @@ import { fromLonLat } from 'ol/proj'
 import { Style, Circle, Fill, Stroke, Text } from 'ol/style'
 import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
+import { getCoordinates } from '../lib/timelineMap'
 
 interface Dinosaur {
   id: number
@@ -60,45 +64,6 @@ const DINOSAUR_TYPES = [
   { value: 'Ichthyosaur', label: '🐠 Ichthyosaur' },
 ]
 
-// Region coordinates mapping [longitude, latitude]
-const REGION_COORDINATES: Record<string, [number, number]> = {
-  'north america': [-100, 45], 'usa': [-98, 39], 'united states': [-98, 39],
-  'canada': [-106, 56], 'mexico': [-102, 23], 'montana': [-110, 47],
-  'utah': [-111, 39], 'colorado': [-105, 39], 'wyoming': [-107, 43],
-  'alberta': [-115, 53], 'new mexico': [-106, 34], 'texas': [-100, 31],
-  'south america': [-60, -15], 'argentina': [-63, -38], 'brazil': [-51, -14],
-  'chile': [-71, -35], 'patagonia': [-70, -45],
-  'europe': [10, 50], 'england': [-1, 52], 'uk': [-2, 54],
-  'germany': [10, 51], 'france': [2, 46], 'spain': [-4, 40],
-  'portugal': [-8, 39], 'belgium': [4, 50], 'romania': [25, 46],
-  'africa': [20, 5], 'egypt': [30, 26], 'morocco': [-5, 32],
-  'tanzania': [35, -6], 'niger': [8, 17], 'madagascar': [47, -19],
-  'south africa': [25, -30],
-  'asia': [105, 35], 'china': [105, 35], 'mongolia': [105, 46],
-  'gobi': [105, 43], 'japan': [138, 36], 'india': [78, 20],
-  'thailand': [100, 15], 'kazakhstan': [67, 48],
-  'australia': [133, -25], 'queensland': [145, -20],
-  'antarctica': [0, -75],
-}
-
-// Map inference helper: tries to map free-text `livedIn` values to approximate [lng, lat].
-// Returns null for unknown locations. The `seed` adds small offsets to prevent marker overlap.
-function getCoordinates(livedIn: string | null, seed: number = 0): [number, number] | null {
-  if (!livedIn) return null
-  const lower = livedIn.toLowerCase()
-  
-  for (const [region, coords] of Object.entries(REGION_COORDINATES)) {
-    if (lower.includes(region)) {
-      // Slight offset based on seed to prevent stacking
-      const offsetLng = ((seed * 7) % 10) * 0.8 - 4
-      const offsetLat = ((seed * 11) % 10) * 0.8 - 4
-      return [coords[0] + offsetLng, coords[1] + offsetLat]
-    }
-  }
-  
-  return null
-}
-
 function getPeriodInfo(period: string | null): TimePeriod {
   if (!period) return { name: 'Unknown', years: '', color: '#888888', bgClass: 'bg-gray-500' }
   const lower = period.toLowerCase()
@@ -110,6 +75,9 @@ function getPeriodInfo(period: string | null): TimePeriod {
 
 export default function Timeline() {
   useDocumentTitle('Timeline Explorer', ' — DinoProject')
+  const { t, i18n } = useTranslation()
+  const { preferences } = usePreferences()
+  const locale = i18n.resolvedLanguage || i18n.language
   const navigate = useNavigate()
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<Map | null>(null)
@@ -574,27 +542,27 @@ export default function Timeline() {
                           <div className="font-bold text-green-400">{dino.name}</div>
                           <div className="text-xs text-gray-400 italic mb-2">{dino.species}</div>
                           <div className="space-y-1 text-xs">
-                            {dino.lengthMeters && (
+                            {formatLength(dino.lengthMeters, preferences.units, locale) && (
                               <div className="flex justify-between">
-                                <span className="text-gray-400">Length:</span>
-                                <span>{dino.lengthMeters}m</span>
+                                <span className="text-gray-400">{t('timeline.length')}</span>
+                                <span>{formatLength(dino.lengthMeters, preferences.units, locale)}</span>
                               </div>
                             )}
-                            {dino.weightKg && (
+                            {formatWeight(dino.weightKg, preferences.units, locale) && (
                               <div className="flex justify-between">
-                                <span className="text-gray-400">Weight:</span>
-                                <span>{Number(dino.weightKg).toLocaleString()}kg</span>
+                                <span className="text-gray-400">{t('timeline.weight')}</span>
+                                <span>{formatWeight(dino.weightKg, preferences.units, locale)}</span>
                               </div>
                             )}
                             {dino.taxonomy && (
                               <div className="flex justify-between">
-                                <span className="text-gray-400">Family:</span>
+                                <span className="text-gray-400">{t('timeline.family')}</span>
                                 <span className="truncate ml-1 max-w-[100px]">{dino.taxonomy.split(' ').slice(-1)[0]}</span>
                               </div>
                             )}
                           </div>
                           <div className="mt-2 pt-2 border-t border-gray-700 text-xs text-gray-500">
-                            Click to view details
+                            {t('timeline.clickDetails')}
                           </div>
                         </div>
                         <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-gray-900" />
@@ -602,7 +570,7 @@ export default function Timeline() {
                     </div>
                   ))}
                   {(groupedByPeriod[period.name]?.length || 0) === 0 && (
-                    <div className="text-gray-500 text-sm">No dinosaurs</div>
+                    <div className="text-gray-500 text-sm">{t('timeline.noDinosaurs')}</div>
                   )}
                 </div>
               </div>
@@ -614,10 +582,10 @@ export default function Timeline() {
       <div className="bg-gray-800 rounded-xl overflow-hidden border border-gray-700">
         <div className="p-4 border-b border-gray-700 flex items-center justify-between">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            🌍 Approximate Regions
+            {t('timeline.approximateRegions')}
           </h2>
           <div className="text-xs sm:text-sm text-gray-400">
-            {mappableDinos.length} dinosaurs mapped
+            {t('timeline.mappedCount', { count: mappableDinos.length })}
           </div>
         </div>
         <div ref={mapRef} className="h-[300px] sm:h-[400px] lg:h-[500px] w-full" />
@@ -634,16 +602,20 @@ export default function Timeline() {
               <div className="font-bold text-green-400">{popupContent.name}</div>
               <div className="text-xs text-gray-400 italic mb-2">{popupContent.species}</div>
               <div className="space-y-1 text-xs">
-                {popupContent.lengthMeters && <div>Length: {popupContent.lengthMeters}m</div>}
-                {popupContent.weightKg && <div>Weight: {Number(popupContent.weightKg).toLocaleString()}kg</div>}
-                {popupContent.livedIn && <div>Region: {popupContent.livedIn}</div>}
+                {formatLength(popupContent.lengthMeters, preferences.units, locale) && (
+                  <div>{t('timeline.length')} {formatLength(popupContent.lengthMeters, preferences.units, locale)}</div>
+                )}
+                {formatWeight(popupContent.weightKg, preferences.units, locale) && (
+                  <div>{t('timeline.weight')} {formatWeight(popupContent.weightKg, preferences.units, locale)}</div>
+                )}
+                {popupContent.livedIn && <div>{t('timeline.region')} {popupContent.livedIn}</div>}
               </div>
               <button
                 type="button"
                 className="mt-2 pt-2 border-t border-gray-700 text-xs text-green-400 hover:text-green-300 flex items-center gap-1"
                 onClick={() => navigate(`/dino/${popupContent.id}`)}
               >
-                View details →
+                {t('timeline.viewDetails')}
               </button>
             </>
           )}

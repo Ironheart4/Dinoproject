@@ -17,7 +17,10 @@ export const supabase: SupabaseClient = createClient(env.supabaseUrl, env.supaba
   auth: serverAuthOptions,
 });
 
-/** Service-role client: used for server-side storage operations. Never expose it to the browser. */
-export const supabaseStorage: SupabaseClient = createClient(env.supabaseUrl, env.supabaseServiceKey, {
+/** Service-role client: used for server-side Storage and Auth admin operations. Never expose it to the browser. */
+export const supabaseAdmin: SupabaseClient = createClient(env.supabaseUrl, env.supabaseServiceKey, {
   auth: serverAuthOptions,
 });
+
+/** Storage-facing name for the same service-role client. */
+export const supabaseStorage: SupabaseClient = supabaseAdmin;

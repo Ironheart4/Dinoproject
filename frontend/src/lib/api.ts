@@ -397,3 +397,16 @@ export async function createPrivacyRequest(
   if (!res.ok) throw new Error(await res.text())
   return res.json()
 }
+
+// ============================================================================
+// ACCOUNT CLOSURE
+// ============================================================================
+
+export async function deleteMyAccount(token: string): Promise<{ message: string }> {
+  const res = await fetch(`${BASE}/api/auth/account`, {
+    method: 'DELETE',
+    headers: getHeaders(token),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return res.json()
+}

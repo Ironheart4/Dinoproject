@@ -5,12 +5,15 @@
 // - Manages favorites and checks subscription status to control gated content
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { fetchDino } from '../lib/api'
 import DinoViewer from '../components/DinoViewer'
 import { resolveDinosaurModelUrl } from '../lib/dinosaurModels'
 import DinoSound from '../components/DinoSound'
 import { useAuth } from '../lib/auth'
 import { useDocumentTitle } from '../lib/useDocumentTitle' 
+import { usePreferences } from '../lib/PreferencesProvider'
+import { formatLength, formatWeight } from '../lib/measurements'
 import {
   Heart, Lock, Calendar, Globe, Ruler, Scale, Home as HomeIcon,
   PenTool, Microscope, BookOpen, Image, Video, Loader2, AlertTriangle, BookMarked, ExternalLink
@@ -20,10 +23,13 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 export default function DinoDetail() {
   const { id } = useParams()
+  const { t, i18n } = useTranslation()
+  const { preferences } = usePreferences()
+  const locale = i18n.resolvedLanguage || i18n.language
   const { user, token } = useAuth()
   const [dino, setDino] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<'notFound' | null>(null)
   const [activeImage, setActiveImage] = useState(0)
   const [isFavorited, setIsFavorited] = useState(false)
   const [favoriteLoading, setFavoriteLoading] = useState(false)
@@ -31,7 +37,7 @@ export default function DinoDetail() {
   const [isPremiumOrDonor, setIsPremiumOrDonor] = useState(false)
 
   // Dynamic page title
-  useDocumentTitle(dino ? `${dino.name} - Dinosaur Details` : 'Loading...');
+  useDocumentTitle(dino ? t('dinoDetail.pageTitle', { name: dino.name }) : t('dinoDetail.loadingTitle'));
 
   useEffect(() => {
     if (!id) return
@@ -41,7 +47,7 @@ export default function DinoDetail() {
       .then(setDino)
       .catch(err => {
         console.error('Failed to fetch dino:', err)
-        setError('Dinosaur not found')
+        setError('notFound')
       })
       .finally(() => setLoading(false))
   }, [id])
@@ -116,9 +122,9 @@ export default function DinoDetail() {
         const data = await res.json()
         if (!res.ok) {
           if (data.limitReached) {
-            setFavoriteError('You\'ve reached the 5 favorite limit. Upgrade to unlock unlimited favorites!')
+            setFavoriteError(t('dinoDetail.favoriteLimit'))
           } else {
-            setFavoriteError(data.error || 'Failed to add favorite')
+            setFavoriteError(data.error || t('dinoDetail.favoriteAddFailed'))
           }
           return
         }
@@ -126,7 +132,7 @@ export default function DinoDetail() {
       }
     } catch (err) {
       console.error('Failed to toggle favorite:', err)
-      setFavoriteError('Failed to update favorite')
+      setFavoriteError(t('dinoDetail.favoriteUpdateFailed'))
     } finally {
       setFavoriteLoading(false)
     }
@@ -134,6 +140,26 @@ export default function DinoDetail() {
 
   // Can view 3D model if: premium/donor OR favorited (free users can view their favorites in 3D)
   const canView3DModel = isPremiumOrDonor || isFavorited
+
+  const getDietLabel = (diet: string | null | undefined) => {
+    switch (diet?.toLowerCase()) {
+      case 'carnivorous':
+        return t('diets.carnivorous')
+      case 'herbivorous':
+        return t('diets.herbivorous')
+      case 'omnivorous':
+        return t('diets.omnivorous')
+      default:
+        return diet || t('diets.unknown')
+    }
+  }
+
+  const lengthLabel = dino
+    ? formatLength(dino.lengthMeters, preferences.units, locale) || t('dinoDetail.unknown')
+    : t('dinoDetail.unknown')
+  const weightLabel = dino
+    ? formatWeight(dino.weightKg, preferences.units, locale) || t('dinoDetail.unknown')
+    : t('dinoDetail.unknown')
 
   // Collect available images
   const images = dino ? [
@@ -143,13 +169,13 @@ export default function DinoDetail() {
   return (
     <div className="max-w-6xl mx-auto">
       <Link to="/encyclopedia" className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 mb-6 group">
-        <span className="group-hover:-translate-x-1 transition-transform">←</span> Back to Encyclopedia
+        <span className="group-hover:-translate-x-1 transition-transform">←</span> {t('dinoDetail.back')}
       </Link>
 
       {error && (
         <div className="p-4 bg-red-900/30 border border-red-500/30 text-red-300 rounded-xl mb-6 flex items-center gap-3">
           <AlertTriangle size={20} />
-          {error}
+          {t('dinoDetail.notFound')}
         </div>
       )}
       
@@ -157,7 +183,7 @@ export default function DinoDetail() {
         <div className="flex items-center justify-center py-20">
           <div className="text-center">
             <Loader2 size={48} className="animate-spin text-green-400 mx-auto mb-4" />
-            <p className="text-gray-400">Loading dinosaur...</p>
+            <p className="text-gray-400">{t('dinoDetail.loading')}</p>
           </div>
         </div>
       )}
@@ -181,7 +207,7 @@ export default function DinoDetail() {
                       ? 'bg-red-500 text-white hover:bg-red-600' 
                       : 'bg-gray-700 text-gray-300 hover:bg-gray-600 hover:text-red-400'
                   } ${favoriteLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+                  title={isFavorited ? t('dinoDetail.removeFavorite') : t('dinoDetail.addFavorite')}
                 >
                   {favoriteLoading ? (
                     <Loader2 size={20} className="animate-spin" />
@@ -195,10 +221,10 @@ export default function DinoDetail() {
                 dino.diet === 'herbivorous' ? 'bg-green-900 text-green-300' :
                 'bg-yellow-900 text-yellow-300'
               }`}>
-                {dino.diet || 'Unknown diet'}
+                {getDietLabel(dino.diet)}
               </span>
               <span className="px-3 py-1 rounded-full text-sm font-medium bg-blue-900 text-blue-300">
-                {dino.type || 'Unknown type'}
+                {dino.type || t('dinoDetail.unknown')}
               </span>
             </div>
           </div>
@@ -211,14 +237,14 @@ export default function DinoDetail() {
                 to="/support" 
                 className="ml-4 px-4 py-1.5 bg-pink-500 hover:bg-pink-600 text-white font-medium rounded-lg transition"
               >
-                Support Us
+                {t('dinoDetail.supportUs')}
               </Link>
             </div>
           )}
 
           {/* 3D Viewer - Large and prominent */}
           <div className="bg-gray-800 rounded-xl p-4 sm:p-6">
-            <h2 className="text-lg sm:text-xl font-semibold text-white mb-4">3D Model</h2>
+            <h2 className="text-lg sm:text-xl font-semibold text-white mb-4">{t('dinoDetail.threeDModel')}</h2>
             {canView3DModel ? (
               <div className="h-[350px] sm:h-[450px] md:h-[500px] lg:h-[600px] xl:h-[650px]">
                 <DinoViewer url={resolveDinosaurModelUrl(dino)} height="100%" />
@@ -226,12 +252,9 @@ export default function DinoDetail() {
             ) : (
               <div className="h-[350px] sm:h-[450px] md:h-[500px] lg:h-[600px] xl:h-[650px] flex flex-col items-center justify-center bg-gray-900 rounded-lg border-2 border-dashed border-gray-600 p-4">
                 <Lock size={48} className="text-gray-500 mb-3 sm:mb-4" />
-                <h3 className="text-lg sm:text-xl font-bold text-white mb-2 text-center">3D Model Locked</h3>
+                <h3 className="text-lg sm:text-xl font-bold text-white mb-2 text-center">{t('dinoDetail.lockedTitle')}</h3>
                 <p className="text-gray-400 text-center max-w-md mb-4 text-sm sm:text-base px-4">
-                  {user 
-                    ? 'Add this dinosaur to your favorites to unlock the 3D viewer, or upgrade for full access to all 3D models!'
-                    : 'Log in and add to favorites to view this 3D model, or upgrade for unlimited access!'
-                  }
+                  {user ? t('dinoDetail.lockedLoggedIn') : t('dinoDetail.lockedGuest')}
                 </p>
                 <div className="flex gap-3">
                   {user ? (
@@ -241,13 +264,13 @@ export default function DinoDetail() {
                         disabled={favoriteLoading}
                         className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition flex items-center gap-2"
                       >
-                        <Heart size={16} /> Add to Favorites
+                        <Heart size={16} /> {t('dinoDetail.addToFavorites')}
                       </button>
                       <Link 
                         to="/support"
                         className="px-4 py-2 bg-gradient-to-r from-pink-500 to-red-500 hover:from-pink-600 hover:to-red-600 text-white rounded-lg transition flex items-center gap-2"
                       >
-                        <Heart size={16} /> Support Us
+                        <Heart size={16} /> {t('dinoDetail.supportUs')}
                       </Link>
                     </>
                   ) : (
@@ -255,7 +278,7 @@ export default function DinoDetail() {
                       to="/login"
                       className="px-4 py-2 bg-primary hover:bg-green-600 text-white rounded-lg transition"
                     >
-                      Log In
+                      {t('dinoDetail.logIn')}
                     </Link>
                   )}
                 </div>
@@ -264,40 +287,40 @@ export default function DinoDetail() {
           </div>
 
           {/* Audio Player */}
-          <DinoSound src={dino.roarSound} label={`${dino.name} roar sound`} />
+          <DinoSound src={dino.roarSound} label={t('dinoDetail.roarSound', { name: dino.name })} />
 
           {/* Info Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Calendar size={14} /> Period</h3>
-              <p className="text-white font-medium">{dino.period || 'Unknown'}</p>
+              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Calendar size={14} /> {t('dinoDetail.period')}</h3>
+              <p className="text-white font-medium">{dino.period || t('dinoDetail.unknown')}</p>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Globe size={14} /> Lived In</h3>
-              <p className="text-white font-medium">{dino.livedIn || 'Unknown'}</p>
+              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Globe size={14} /> {t('dinoDetail.livedIn')}</h3>
+              <p className="text-white font-medium">{dino.livedIn || t('dinoDetail.unknown')}</p>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Ruler size={14} /> Length</h3>
-              <p className="text-white font-medium">{dino.lengthMeters ? `${dino.lengthMeters} meters` : 'Unknown'}</p>
+              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Ruler size={14} /> {t('dinoDetail.length')}</h3>
+              <p className="text-white font-medium">{lengthLabel}</p>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Scale size={14} /> Weight</h3>
-              <p className="text-white font-medium">{dino.weightKg ? `${dino.weightKg.toLocaleString()} kg` : 'Unknown'}</p>
+              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><Scale size={14} /> {t('dinoDetail.weight')}</h3>
+              <p className="text-white font-medium">{weightLabel}</p>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><HomeIcon size={14} /> Habitat</h3>
-              <p className="text-white font-medium">{dino.habitat || 'Unknown'}</p>
+              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><HomeIcon size={14} /> {t('dinoDetail.habitat')}</h3>
+              <p className="text-white font-medium">{dino.habitat || t('dinoDetail.unknown')}</p>
             </div>
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><PenTool size={14} /> Named By</h3>
-              <p className="text-white font-medium text-sm">{dino.namedBy || 'Unknown'}</p>
+              <h3 className="text-sm text-gray-400 mb-1 flex items-center gap-1"><PenTool size={14} /> {t('dinoDetail.namedBy')}</h3>
+              <p className="text-white font-medium text-sm">{dino.namedBy || t('dinoDetail.unknown')}</p>
             </div>
           </div>
 
           {/* Taxonomy */}
           {dino.taxonomy && (
             <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="text-sm text-gray-400 mb-2 flex items-center gap-1"><Microscope size={14} /> Taxonomy</h3>
+              <h3 className="text-sm text-gray-400 mb-2 flex items-center gap-1"><Microscope size={14} /> {t('dinoDetail.taxonomy')}</h3>
               <p className="text-white font-mono text-sm">{dino.taxonomy}</p>
             </div>
           )}
@@ -305,7 +328,7 @@ export default function DinoDetail() {
           {/* Description */}
           {dino.description && (
             <div className="bg-gray-800 rounded-lg p-4 sm:p-6">
-              <h2 className="text-lg sm:text-xl font-semibold text-white mb-3 flex items-center gap-2"><BookOpen size={20} /> About {dino.name}</h2>
+              <h2 className="text-lg sm:text-xl font-semibold text-white mb-3 flex items-center gap-2"><BookOpen size={20} /> {t('dinoDetail.about', { name: dino.name })}</h2>
               <p className="text-gray-300 leading-relaxed text-sm sm:text-base">{dino.description}</p>
             </div>
           )}
@@ -313,11 +336,11 @@ export default function DinoDetail() {
           {/* Image Gallery */}
           {images.length > 0 && (
             <div className="bg-gray-800 rounded-lg p-4">
-              <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2"><Image size={20} /> Gallery</h2>
+              <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2"><Image size={20} /> {t('dinoDetail.gallery')}</h2>
               <div className="mb-4">
                 <img
                   src={images[activeImage]}
-                  alt={`${dino.name} image ${activeImage + 1}`}
+                  alt={t('dinoDetail.imageAlt', { name: dino.name, number: activeImage + 1 })}
                   loading="lazy"
                   className="w-full max-h-96 object-contain rounded-lg bg-gray-900"
                   onError={(e) => {
@@ -339,7 +362,7 @@ export default function DinoDetail() {
                   >
                     <img 
                       src={img} 
-                      alt={`Thumbnail ${idx + 1}`} 
+                      alt={t('dinoDetail.thumbnailAlt', { number: idx + 1 })}
                       loading="lazy"
                       className="w-full h-full object-cover"
                       onError={(e) => {
@@ -358,11 +381,11 @@ export default function DinoDetail() {
           {/* Video Embed */}
           {dino.videoUrl && dino.videoUrl !== 'DEV_PENDING' && (
             <div className="bg-gray-800 rounded-lg p-4">
-              <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2"><Video size={20} /> Video</h2>
+              <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2"><Video size={20} /> {t('dinoDetail.video')}</h2>
               <div className="aspect-video rounded-lg overflow-hidden">
                 <iframe
                   src={dino.videoUrl}
-                  title={`${dino.name} video`}
+                  title={t('dinoDetail.videoTitle', { name: dino.name })}
                   className="w-full h-full"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -376,20 +399,20 @@ export default function DinoDetail() {
           {dino.wikipedia && (
             <div className="bg-gray-800 rounded-lg p-4 sm:p-6">
               <h2 className="text-lg sm:text-xl font-semibold text-white mb-4 flex items-center gap-2">
-                <BookMarked size={20} /> Learn More
+                <BookMarked size={20} /> {t('dinoDetail.learnMore')}
               </h2>
               <p className="text-gray-300 text-sm sm:text-base mb-4">
-                Discover more detailed information about {dino.name} on Wikipedia.
+                {t('dinoDetail.wikiText', { name: dino.name })}
               </p>
               <a
                 href={dino.wikipedia}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Read about ${dino.name} on Wikipedia (opens in new tab)`}
+                aria-label={t('dinoDetail.wikiAria', { name: dino.name })}
                 className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-medium rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl"
               >
                 <BookMarked size={18} />
-                <span>View Wikipedia Article</span>
+                <span>{t('dinoDetail.viewWiki')}</span>
                 <ExternalLink size={16} className="ml-1" />
               </a>
             </div>

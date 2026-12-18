@@ -43,6 +43,17 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Text-size preference: scales rem-based Tailwind typography and spacing. */
+html[data-text-size="large"] {
+  font-size: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   font-family: 'Nunito', system-ui, sans-serif;
   background: var(--bg-primary);

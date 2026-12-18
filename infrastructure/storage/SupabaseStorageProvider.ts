@@ -28,7 +28,8 @@ export class SupabaseStorageProvider implements StorageProvider {
   }
 
   async removeObject(path: string): Promise<void> {
-    await this.client.storage.from(this.bucket).remove([path]);
+    const { error } = await this.client.storage.from(this.bucket).remove([path]);
+    if (error) throw new InternalError("Failed to remove profile picture");
   }
 
   publicUrlToObjectPath(publicUrl: string): string | null {

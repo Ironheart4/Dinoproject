@@ -5,12 +5,18 @@
 import { useEffect, useState, useRef } from 'react'
 import { fetchDinos } from '../lib/api'
 import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Search, Calendar, Globe, Bone, Ruler } from 'lucide-react'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { usePreferences } from '../lib/PreferencesProvider'
+import { formatLength } from '../lib/measurements'
 import { TRexIcon, DinoFootprint } from '../components/DinoIcons'
 
 export default function Encyclopedia() {
-  useDocumentTitle('Dinosaur Encyclopedia');
+  const { t, i18n } = useTranslation()
+  const { preferences } = usePreferences()
+  const locale = i18n.resolvedLanguage || i18n.language
+  useDocumentTitle(t('encyclopedia.title'));
   const navigate = useNavigate()
   const [dinos, setDinos] = useState<any[]>([])
   const [filteredDinos, setFilteredDinos] = useState<any[]>([])
@@ -21,6 +27,19 @@ export default function Encyclopedia() {
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [suggestions, setSuggestions] = useState<any[]>([])
   const searchRef = useRef<HTMLDivElement>(null)
+
+  const getDietLabel = (diet: string | null | undefined) => {
+    switch (diet?.toLowerCase()) {
+      case 'carnivorous':
+        return t('diets.carnivorous')
+      case 'herbivorous':
+        return t('diets.herbivorous')
+      case 'omnivorous':
+        return t('diets.omnivorous')
+      default:
+        return diet || t('diets.unknown')
+    }
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -103,8 +122,8 @@ export default function Encyclopedia() {
 
   return (
     <div>
-      <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2 flex items-center gap-2"><TRexIcon size={28} className="text-green-400" /> Dinosaur Encyclopedia</h2>
-      <p className="text-gray-400 mb-4 sm:mb-6 text-sm sm:text-base">Explore our comprehensive database of prehistoric creatures.</p>
+      <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2 flex items-center gap-2"><TRexIcon size={28} className="text-green-400" /> {t('encyclopedia.title')}</h2>
+      <p className="text-gray-400 mb-4 sm:mb-6 text-sm sm:text-base">{t('encyclopedia.subtitle')}</p>
       
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6">
@@ -112,7 +131,7 @@ export default function Encyclopedia() {
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10" />
           <input
             type="text"
-            placeholder="Search by name, species, location, or period..."
+            placeholder={t('encyclopedia.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
@@ -144,17 +163,17 @@ export default function Encyclopedia() {
             onChange={(e) => setDietFilter(e.target.value)}
             className="border border-gray-600 rounded-lg p-3 bg-gray-700 text-white text-sm sm:text-base"
           >
-            <option value="">All Diets</option>
-            <option value="herbivorous">Herbivorous</option>
-            <option value="carnivorous">Carnivorous</option>
-            <option value="omnivorous">Omnivorous</option>
+            <option value="">{t('encyclopedia.allDiets')}</option>
+            <option value="herbivorous">{t('diets.herbivorous')}</option>
+            <option value="carnivorous">{t('diets.carnivorous')}</option>
+            <option value="omnivorous">{t('diets.omnivorous')}</option>
           </select>
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
             className="border border-gray-600 rounded-lg p-3 bg-gray-700 text-white text-sm sm:text-base"
           >
-            <option value="">All Types</option>
+            <option value="">{t('encyclopedia.allTypes')}</option>
             {uniqueTypes.map(type => (
               <option key={type} value={type}>{type}</option>
             ))}
@@ -163,15 +182,16 @@ export default function Encyclopedia() {
       </div>
 
       <div className="text-sm text-gray-400 mb-4">
-        Showing {filteredDinos.length} of {dinos.length} dinosaurs
+        {t('encyclopedia.showing', { shown: filteredDinos.length, total: dinos.length })}
       </div>
       
-      {loading && <p className="text-gray-400">Loading dinosaurs...</p>}
+      {loading && <p className="text-gray-400">{t('encyclopedia.loading')}</p>}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {filteredDinos.map(d => {
           const imageUrl = d.imageUrl1 || d.imageUrl
           const hasImage = imageUrl && imageUrl !== 'DEV_PENDING'
+          const length = formatLength(d.lengthMeters, preferences.units, locale)
           
           return (
             <Link key={d.id} to={`/dino/${d.id}`}>
@@ -204,7 +224,7 @@ export default function Encyclopedia() {
                       d.diet === 'herbivorous' ? 'bg-green-900 text-green-300' :
                       'bg-yellow-900 text-yellow-300'
                     }`}>
-                      {d.diet || 'Unknown'}
+                      {getDietLabel(d.diet)}
                     </span>
                   </div>
                   
@@ -212,26 +232,26 @@ export default function Encyclopedia() {
                   
                   <div className="space-y-1 text-xs text-gray-400 flex-grow">
                     <div className="flex justify-between items-center">
-                      <span className="flex items-center gap-1"><Calendar size={10} /> Period:</span>
-                      <span className="text-gray-300 text-right max-w-[60%] truncate">{d.period?.split(' ')[0] || 'Unknown'}</span>
+                      <span className="flex items-center gap-1"><Calendar size={10} /> {t('encyclopedia.period')}</span>
+                      <span className="text-gray-300 text-right max-w-[60%] truncate">{d.period?.split(' ')[0] || t('encyclopedia.unknown')}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="flex items-center gap-1"><Globe size={10} /> Lived In:</span>
-                      <span className="text-gray-300">{d.livedIn || 'Unknown'}</span>
+                      <span className="flex items-center gap-1"><Globe size={10} /> {t('encyclopedia.livedIn')}</span>
+                      <span className="text-gray-300">{d.livedIn || t('encyclopedia.unknown')}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="flex items-center gap-1"><Bone size={10} /> Type:</span>
-                      <span className="text-gray-300">{d.type || 'Unknown'}</span>
+                      <span className="flex items-center gap-1"><Bone size={10} /> {t('encyclopedia.type')}</span>
+                      <span className="text-gray-300">{d.type || t('encyclopedia.unknown')}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="flex items-center gap-1"><Ruler size={10} /> Length:</span>
-                      <span className="text-gray-300">{d.lengthMeters ? `${d.lengthMeters}m` : 'Unknown'}</span>
+                      <span className="flex items-center gap-1"><Ruler size={10} /> {t('encyclopedia.length')}</span>
+                      <span className="text-gray-300">{length || t('encyclopedia.unknown')}</span>
                     </div>
                   </div>
                   
                   <div className="mt-4 pt-3 border-t border-gray-700">
                     <span className="text-green-400 font-semibold text-sm hover:text-green-300">
-                      View Details →
+                      {t('encyclopedia.viewDetails')}
                     </span>
                   </div>
                 </div>
@@ -244,12 +264,12 @@ export default function Encyclopedia() {
       {!loading && filteredDinos.length === 0 && (
         <div className="text-center py-12">
           <Search size={64} className="mx-auto mb-4 text-gray-400" />
-          <p className="text-gray-400">No dinosaurs found matching your criteria.</p>
+          <p className="text-gray-400">{t('encyclopedia.noResults')}</p>
           <button
             onClick={() => { setSearchQuery(''); setDietFilter(''); setTypeFilter('') }}
             className="mt-4 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
           >
-            Clear Filters
+            {t('encyclopedia.clearFilters')}
           </button>
         </div>
       )}

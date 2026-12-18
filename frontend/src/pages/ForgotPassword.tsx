@@ -1,10 +1,14 @@
 // ForgotPassword.tsx — Page to request a password reset email
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { KeyRound, Mail, Loader2, CheckCircle, ArrowLeft } from 'lucide-react'
 
 export default function ForgotPassword() {
+  const { t } = useTranslation()
+  useDocumentTitle(t('auth.pageTitleForgot'), ' — DinoProject')
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +33,7 @@ export default function ForgotPassword() {
         console.error('Reset password error:', resetError.message)
         // Only show actual error if it's not about user existence (e.g., rate limit)
         if (resetError.message.includes('rate limit')) {
-          setError('Too many requests. Please try again later.')
+          setError(t('auth.rateLimit'))
         } else {
           // General success message for security
           setSuccess(true)
@@ -39,7 +43,7 @@ export default function ForgotPassword() {
       }
     } catch (err: any) {
       console.error('Unexpected error during password reset:', err)
-      setError('An unexpected error occurred. Please try again.')
+      setError(t('auth.unexpectedError'))
     } finally {
       setLoading(false)
     }
@@ -54,9 +58,9 @@ export default function ForgotPassword() {
           </div>
         </div>
         
-        <h2 className="text-2xl font-bold mb-2 text-white text-center">Forgot Password?</h2>
+        <h2 className="text-2xl font-bold mb-2 text-white text-center">{t('auth.forgotPasswordTitle')}</h2>
         <p className="text-gray-400 text-center mb-8 text-sm">
-          Enter your email address and we'll send you a link to reset your password.
+          {t('auth.forgotPasswordSubtitle')}
         </p>
 
         {success ? (
@@ -64,30 +68,31 @@ export default function ForgotPassword() {
             <div className="bg-green-900/30 border border-green-500/30 rounded-xl p-4 flex items-start gap-3">
               <CheckCircle className="text-green-400 w-5 h-5 mt-0.5 shrink-0" />
               <div>
-                <h3 className="text-green-400 font-semibold text-sm">Check your email</h3>
+                <h3 className="text-green-400 font-semibold text-sm">{t('auth.resetSentTitle')}</h3>
                 <p className="text-green-300/80 text-xs mt-1 leading-relaxed">
-                  If an account exists for <span className="font-medium text-green-200">{email}</span>, 
-                  you will receive a password reset link shortly.
+                  {t('auth.resetSentPrefix')}{' '}
+                  <span className="font-medium text-green-200">{email}</span>
+                  {t('auth.resetSentSuffix')}
                 </p>
               </div>
             </div>
             
             <p className="text-gray-400 text-xs text-center">
-              Didn't receive the email? Check your spam folder or try again in a few minutes.
+              {t('auth.resetNoEmail')}
             </p>
             
             <Link 
               to="/login" 
               className="w-full px-4 py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2"
             >
-              <ArrowLeft size={18} /> Back to Login
+              <ArrowLeft size={18} /> {t('auth.backToLogin')}
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1.5 flex items-center gap-2">
-                <Mail size={16} className="text-gray-400" /> Email Address
+                <Mail size={16} className="text-gray-400" /> {t('auth.emailAddress')}
               </label>
               <input 
                 type="email" 
@@ -112,9 +117,9 @@ export default function ForgotPassword() {
               disabled={loading || !email}
             >
               {loading ? (
-                <><Loader2 size={20} className="animate-spin" /> Sending Link...</>
+                <><Loader2 size={20} className="animate-spin" /> {t('auth.sendingLink')}</>
               ) : (
-                'Send Reset Link'
+                t('auth.sendResetLink')
               )}
             </button>
 
@@ -122,7 +127,7 @@ export default function ForgotPassword() {
               to="/login" 
               className="block text-center text-sm text-primary hover:text-green-400 font-medium transition"
             >
-              Remembered your password? Back to Login
+              {t('auth.rememberedPassword')}
             </Link>
           </form>
         )}

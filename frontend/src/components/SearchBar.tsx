@@ -2,6 +2,7 @@
 // Features: Search dinosaurs and quizzes, autocomplete dropdown, keyboard navigation
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Search, X, Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
 
@@ -17,6 +18,7 @@ interface SearchResult {
 }
 
 export default function SearchBar() {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
@@ -112,7 +114,7 @@ export default function SearchBar() {
         <input
           ref={inputRef}
           type="text"
-          placeholder="Search..."
+          placeholder={t('nav.searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -141,7 +143,7 @@ export default function SearchBar() {
           {results.filter(r => r.type === 'dinosaur').length > 0 && (
             <div>
               <div className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider bg-gray-900/50 sticky top-0">
-                Dinosaurs
+                {t('nav.dinosaurs')}
               </div>
               {results
                 .filter(r => r.type === 'dinosaur')
@@ -180,7 +182,7 @@ export default function SearchBar() {
           {results.filter(r => r.type === 'quiz').length > 0 && (
             <div>
               <div className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider bg-gray-900/50 sticky top-0">
-                Quizzes
+                {t('nav.quizzesSection')}
               </div>
               {results
                 .filter(r => r.type === 'quiz')
@@ -213,14 +215,14 @@ export default function SearchBar() {
       {loading && isOpen && (
         <div className="absolute top-full right-0 mt-2 w-72 bg-gray-800 border border-gray-700 rounded-lg shadow-lg p-4 flex items-center justify-center gap-2 z-50">
           <Loader2 size={18} className="animate-spin text-green-400" />
-          <span className="text-gray-300 text-sm">Searching...</span>
+          <span className="text-gray-300 text-sm">{t('nav.searching')}</span>
         </div>
       )}
 
       {/* No Results */}
       {isOpen && query.length >= 2 && results.length === 0 && !loading && (
         <div className="absolute top-full right-0 mt-2 w-72 bg-gray-800 border border-gray-700 rounded-lg shadow-lg p-4 text-center text-gray-400 text-sm z-50">
-          No dinosaurs or quizzes found
+          {t('nav.noSearchResults')}
         </div>
       )}
     </div>

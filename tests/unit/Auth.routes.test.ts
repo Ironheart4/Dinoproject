@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { BadRequestError, UnauthorizedError } from "../../core/errors";
 import type { AuthProvider } from "../../infrastructure/auth/AuthProvider";
+import type { StorageProvider } from "../../infrastructure/storage/StorageProvider";
 import { createAuthMiddleware } from "../../middleware/auth";
 import { errorHandler } from "../../middleware/errorHandler";
 import { createAuthRouter } from "../../modules/auth/Auth.routes";
@@ -15,11 +16,26 @@ function provider(overrides: Partial<AuthProvider> = {}): AuthProvider {
     signIn: vi.fn().mockResolvedValue({ userId: "u1", email: "a@b.c", nameFromMetadata: "Ayo", accessToken: "at", refreshToken: "rt" }),
     refresh: vi.fn().mockResolvedValue({ accessToken: "at2", refreshToken: "rt2" }),
     getUser: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.c", name: "Ayo" }),
+    deleteUser: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
 
-function buildApp(prisma: unknown, authProvider: AuthProvider = provider(), authLimiter: RequestHandler = pass) {
+function storageProvider(): StorageProvider {
+  return {
+    uploadPublicImage: vi.fn(),
+    removeObject: vi.fn().mockResolvedValue(undefined),
+    publicUrlToObjectPath: vi.fn().mockReturnValue("u1/avatar.png"),
+  };
+}
+
+function buildApp(
+  prisma: unknown,
+  authProvider: AuthProvider = provider(),
+  authLimiter: RequestHandler = pass,
+  storage: StorageProvider = storageProvider(),
+  authMiddleware?: RequestHandler,
+) {
   const getPrisma = () => prisma as never;
   const app = express();
   app.use(express.json());
@@ -27,10 +43,14 @@ function buildApp(prisma: unknown, authProvider: AuthProvider = provider(), auth
     createAuthRouter({
       getPrisma,
       authProvider,
+      storageProvider: storage,
       authLimiter,
-      authMiddleware: createAuthMiddleware(authProvider, {
-        findOrCreateUser: async (data) => ({ ...data, createdAt: new Date(), bio: null, profilePic: null }) as never,
-      }),
+      authMiddleware:
+        authMiddleware ??
+        createAuthMiddleware(authProvider, {
+          findOrCreateUser: async (data) =>
+            ({ ...data, createdAt: new Date(), bio: null, profilePic: null }) as never,
+        }),
     }),
   );
   app.use(errorHandler);
@@ -205,5 +225,162 @@ describe("auth middleware via GET /api/auth/me", () => {
     const res = await request(app).get("/x").set("Authorization", "Bearer good");
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: "User profile service unavailable" });
+  });
+
+  it("rejects a deleted tombstone on normal routes without restoring its name or consent", async () => {
+    const deletedProvider = provider({
+      getUser: vi.fn().mockResolvedValue({
+        id: "u1",
+        email: "a@b.c",
+        name: "Ayo",
+        privacyMetadata: {
+          privacyNoticeVersion: "2026-12-18",
+          privacyAcknowledged: true,
+          marketingConsent: true,
+        },
+      }),
+    });
+    const store = {
+      findOrCreateUser: vi.fn().mockResolvedValue({ id: "u1", name: null, role: "deleted" }),
+      backfillMissingName: vi.fn(),
+      recordMetadataConsentIfMissing: vi.fn(),
+    };
+    const mw = createAuthMiddleware(deletedProvider, store);
+    const app = express();
+    app.get("/x", mw, (_req, res) => {
+      res.json({ ok: true });
+    });
+
+    const res = await request(app).get("/x").set("Authorization", "Bearer good");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Account has been deleted" });
+    expect(store.backfillMissingName).not.toHaveBeenCalled();
+    expect(store.recordMetadataConsentIfMissing).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/auth/account", () => {
+  function transactionClient() {
+    return {
+      forumPost: {
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        update: vi.fn(),
+      },
+      forumReply: {
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        count: vi.fn().mockResolvedValue(0),
+      },
+      score: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      favorite: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      privacyConsent: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      privacyRequest: { count: vi.fn().mockResolvedValue(0) },
+      payPalOrder: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      subscription: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      user: {
+        update: vi.fn().mockResolvedValue({}),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+  }
+
+  function prismaForUser(user: Record<string, unknown> | null) {
+    const tx = transactionClient();
+    return {
+      tx,
+      prisma: {
+        user: { findUnique: vi.fn().mockResolvedValue(user) },
+        $transaction: vi.fn().mockImplementation(async (callback: (client: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+        ),
+      },
+    };
+  }
+
+  const profile = {
+    id: "u1",
+    name: "Ayo",
+    bio: null,
+    profilePic: null,
+    role: "user",
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    subscription: null,
+  };
+
+  it("requires authentication", async () => {
+    const res = await request(buildApp({})).delete("/api/auth/account");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "No token provided" });
+  });
+
+  it("deletes the authenticated user and returns the success message", async () => {
+    const authProvider = provider();
+    const { prisma, tx } = prismaForUser(profile);
+    const res = await request(buildApp(prisma, authProvider))
+      .delete("/api/auth/account")
+      .set("Authorization", "Bearer good");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: "Account deleted successfully" });
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { name: null, bio: null, profilePic: null, role: "deleted" },
+    });
+    expect(authProvider.deleteUser).toHaveBeenCalledWith("u1");
+  });
+
+  it("returns 400 with the cancellation message for an active paid subscription", async () => {
+    const authProvider = provider();
+    const { prisma, tx } = prismaForUser({
+      ...profile,
+      subscription: {
+        plan: "premium",
+        status: "active",
+        endDate: new Date(Date.now() + 60_000),
+      },
+    });
+    const res = await request(buildApp(prisma, authProvider))
+      .delete("/api/auth/account")
+      .set("Authorization", "Bearer good");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: "Cancel your active paid subscription in PayPal before deleting your account.",
+    });
+    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(authProvider.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("allows a deleted tombstone to retry an interrupted account deletion", async () => {
+    const authProvider = provider();
+    const { prisma } = prismaForUser({
+      ...profile,
+      name: null,
+      bio: null,
+      role: "deleted",
+    });
+    const authMiddleware = createAuthMiddleware(authProvider, {
+      findOrCreateUser: vi.fn().mockResolvedValue({
+        id: "u1",
+        name: null,
+        role: "deleted",
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+        bio: null,
+        profilePic: null,
+      }),
+      backfillMissingName: vi.fn(),
+      recordMetadataConsentIfMissing: vi.fn(),
+    });
+
+    const res = await request(
+      buildApp(prisma, authProvider, pass, storageProvider(), authMiddleware),
+    )
+      .delete("/api/auth/account")
+      .set("Authorization", "Bearer good");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: "Account deleted successfully" });
+    expect(authProvider.deleteUser).toHaveBeenCalledWith("u1");
   });
 });

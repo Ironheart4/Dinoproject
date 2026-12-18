@@ -12,7 +12,7 @@ import { SupabaseAuthProvider } from "./infrastructure/auth/SupabaseAuthProvider
 import { PaypalPaymentProvider } from "./infrastructure/payments/PaypalPaymentProvider";
 import { profileUpload } from "./infrastructure/storage/profileUpload";
 import { SupabaseStorageProvider } from "./infrastructure/storage/SupabaseStorageProvider";
-import { supabase, supabaseStorage } from "./infrastructure/supabase/clients";
+import { supabase, supabaseAdmin, supabaseStorage } from "./infrastructure/supabase/clients";
 import { adminMiddleware } from "./middleware/admin";
 import { createAuthMiddleware } from "./middleware/auth";
 import { createLocalDinoResponder } from "./modules/ai/Ai.localResponder";
@@ -30,7 +30,7 @@ export function createAppDependencies(options: CreateAppDependenciesOptions): Ap
   const { getPrisma } = options;
   const { general, auth: authLimiter, ai: aiLimiter } = createRateLimits();
 
-  const authProvider = new SupabaseAuthProvider(supabase);
+  const authProvider = new SupabaseAuthProvider(supabase, supabaseAdmin);
   const paymentProvider = new PaypalPaymentProvider();
   const storageProvider = new SupabaseStorageProvider(supabaseStorage, env.profileBucket);
 

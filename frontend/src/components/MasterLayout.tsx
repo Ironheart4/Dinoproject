@@ -6,6 +6,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/auth'
 import {
   LayoutDashboard, Heart, Home, BookOpen, Target, Info, LogIn, LogOut,
@@ -22,20 +23,21 @@ const LOGO = 'https://i.postimg.cc/gcMbkWV0/Dino-Project-Logo.png'
 
 export default function MasterLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
+  const { t } = useTranslation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [logoFailed, setLogoFailed] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
 
   const navLinks = [
-    { to: '/home', label: 'Home', icon: Home },
-    { to: '/encyclopedia', label: 'Encyclopedia', icon: BookOpen },
-    { to: '/dino-world', label: 'Dino World', icon: Globe2 },
-    { to: '/timeline', label: 'Timeline', icon: Clock },
-    { to: '/quiz', label: 'Quiz', icon: Brain },
-    { to: '/battle', label: 'Battle', icon: Swords },
-    { to: '/forum', label: 'Forum', icon: MessageCircle },
-    { to: '/about', label: 'About', icon: Info },
+    { to: '/home', label: t('nav.home'), icon: Home },
+    { to: '/encyclopedia', label: t('nav.encyclopedia'), icon: BookOpen },
+    { to: '/dino-world', label: t('nav.dinoWorld'), icon: Globe2 },
+    { to: '/timeline', label: t('nav.timeline'), icon: Clock },
+    { to: '/quiz', label: t('nav.quiz'), icon: Brain },
+    { to: '/battle', label: t('nav.battle'), icon: Swords },
+    { to: '/forum', label: t('nav.forum'), icon: MessageCircle },
+    { to: '/about', label: t('nav.about'), icon: Info },
   ]
 
   const closeMenus = () => {
@@ -80,7 +82,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
             to="/home"
             onClick={closeMenus}
             className="flex items-center gap-2 shrink-0 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400"
-            aria-label="DinoProject home"
+            aria-label={t('nav.homeAria')}
           >
             {logoFailed ? (
               <Dna size={34} className="text-green-400" aria-hidden="true" />
@@ -98,7 +100,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex min-w-0 flex-1 items-center justify-evenly gap-1" aria-label="Main navigation">
+          <nav className="hidden lg:flex min-w-0 flex-1 items-center justify-evenly gap-1" aria-label={t('nav.mainNavigation')}>
             {navLinks.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -126,8 +128,8 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
 
             <Link
               to="/support"
-              title="Support us"
-              aria-label="Support us"
+              title={t('nav.supportUs')}
+              aria-label={t('nav.supportUs')}
               className="flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold text-pink-400 bg-gradient-to-r from-pink-600/20 to-red-500/20 border border-pink-600/30 hover:from-pink-600/40 hover:to-red-500/40 hover:text-pink-300 transition-all duration-200"
             >
               <Heart size={17} className="animate-pulse shrink-0" aria-hidden="true" />
@@ -140,7 +142,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                   onClick={() => setUserMenuOpen(open => !open)}
                   aria-haspopup="menu"
                   aria-expanded={userMenuOpen}
-                  aria-label={`Account menu for ${user.name}`}
+                  aria-label={t('nav.accountMenu', { name: user.name })}
                   title={user.name}
                   className="flex items-center gap-1 rounded-md border border-gray-700 bg-gray-800/70 p-1 pr-1.5 text-gray-300 hover:border-gray-600 hover:bg-gray-700/70 transition-colors"
                 >
@@ -169,7 +171,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                       role="menuitem"
                       className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700/60 hover:text-green-400 transition-colors"
                     >
-                      <LayoutDashboard size={15} aria-hidden="true" /> Dashboard
+                      <LayoutDashboard size={15} aria-hidden="true" /> {t('nav.dashboard')}
                     </NavLink>
                     <NavLink
                       to="/settings"
@@ -177,7 +179,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                       role="menuitem"
                       className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700/60 hover:text-blue-400 transition-colors"
                     >
-                      <SettingsIcon size={15} aria-hidden="true" /> Settings
+                      <SettingsIcon size={15} aria-hidden="true" /> {t('nav.settings')}
                     </NavLink>
                     <button
                       type="button"
@@ -188,7 +190,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                       }}
                       className="flex w-full items-center gap-2 border-t border-gray-700 px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 transition-colors"
                     >
-                      <LogOut size={15} aria-hidden="true" /> Logout
+                      <LogOut size={15} aria-hidden="true" /> {t('nav.logout')}
                     </button>
                   </div>
                 )}
@@ -198,7 +200,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                 to="/login"
                 className="flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-2 text-[13px] font-semibold text-white hover:bg-green-500 hover:shadow-lg hover:shadow-green-500/30 transition-all duration-200"
               >
-                <LogIn size={16} aria-hidden="true" /> Login
+                <LogIn size={16} aria-hidden="true" /> {t('nav.login')}
               </Link>
             )}
           </div>
@@ -207,7 +209,7 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
           <button
             onClick={() => setMobileMenuOpen(open => !open)}
             className="lg:hidden ml-auto p-2.5 rounded-lg hover:bg-gray-700 transition"
-            aria-label="Toggle menu"
+            aria-label={t('nav.toggleMenu')}
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={23} /> : <Menu size={23} />}
@@ -249,13 +251,13 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                   <NavLink to="/dashboard" onClick={closeMenus} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-700 hover:text-green-400 transition-colors">
-                    <LayoutDashboard size={17} aria-hidden="true" /> Dashboard
+                    <LayoutDashboard size={17} aria-hidden="true" /> {t('nav.dashboard')}
                   </NavLink>
                   <NavLink to="/settings" onClick={closeMenus} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-200 hover:bg-gray-700 hover:text-blue-400 transition-colors">
-                    <SettingsIcon size={17} aria-hidden="true" /> Settings
+                    <SettingsIcon size={17} aria-hidden="true" /> {t('nav.settings')}
                   </NavLink>
                   <NavLink to="/support" onClick={closeMenus} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-pink-400 bg-gradient-to-r from-pink-600/20 to-red-500/20 border border-pink-600/30 transition-colors">
-                    <Heart size={17} aria-hidden="true" /> Support Us
+                    <Heart size={17} aria-hidden="true" /> {t('nav.supportUs')}
                   </NavLink>
                   <button
                     type="button"
@@ -265,16 +267,16 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
                     }}
                     className="flex items-center gap-2.5 px-3 py-2 mt-1 rounded-lg text-sm text-red-400 hover:bg-red-500/10 transition-colors"
                   >
-                    <LogOut size={17} aria-hidden="true" /> Logout
+                    <LogOut size={17} aria-hidden="true" /> {t('nav.logout')}
                   </button>
                 </>
               ) : (
                 <>
                   <NavLink to="/support" onClick={closeMenus} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-pink-400 bg-gradient-to-r from-pink-600/20 to-red-500/20 border border-pink-600/30 transition-colors">
-                    <Heart size={17} aria-hidden="true" /> Support Us
+                    <Heart size={17} aria-hidden="true" /> {t('nav.supportUs')}
                   </NavLink>
                   <NavLink to="/login" onClick={closeMenus} className="flex items-center justify-center gap-2 px-3 py-2.5 mt-1 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-500 transition-colors">
-                    <LogIn size={17} aria-hidden="true" /> Login
+                    <LogIn size={17} aria-hidden="true" /> {t('nav.login')}
                   </NavLink>
                 </>
               )}
@@ -304,38 +306,38 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
               )}
               <span className="text-lg sm:text-xl font-bold text-primary">DinoProject</span>
             </div>
-            <p className="text-gray-400 text-xs sm:text-sm">Your ultimate destination for dinosaur education, exploration, and discovery.</p>
+            <p className="text-gray-400 text-xs sm:text-sm">{t('nav.tagline')}</p>
           </div>
 
           {/* Quick Links */}
           <div>
-            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-sm sm:text-base">Explore</h4>
+            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-sm sm:text-base">{t('nav.explore')}</h4>
             <ul className="space-y-1.5 sm:space-y-2 text-gray-400 text-xs sm:text-sm">
-              <li><Link to="/home" className="hover:text-primary transition flex items-center gap-2"><Home size={14} /> Home</Link></li>
-              <li><Link to="/encyclopedia" className="hover:text-primary transition flex items-center gap-2"><BookOpen size={14} /> Encyclopedia</Link></li>
-              <li><Link to="/dino-world" className="hover:text-primary transition flex items-center gap-2"><Globe2 size={14} /> Dino World</Link></li>
-              <li><Link to="/timeline" className="hover:text-primary transition flex items-center gap-2"><Calendar size={14} /> Timeline</Link></li>
-              <li><Link to="/quiz" className="hover:text-primary transition flex items-center gap-2"><Target size={14} /> Quizzes</Link></li>
-              <li><Link to="/forum" className="hover:text-primary transition flex items-center gap-2"><MessageCircle size={14} /> Forum</Link></li>
-              <li><Link to="/about" className="hover:text-primary transition flex items-center gap-2"><Info size={14} /> About Us</Link></li>
+              <li><Link to="/home" className="hover:text-primary transition flex items-center gap-2"><Home size={14} /> {t('nav.home')}</Link></li>
+              <li><Link to="/encyclopedia" className="hover:text-primary transition flex items-center gap-2"><BookOpen size={14} /> {t('nav.encyclopedia')}</Link></li>
+              <li><Link to="/dino-world" className="hover:text-primary transition flex items-center gap-2"><Globe2 size={14} /> {t('nav.dinoWorld')}</Link></li>
+              <li><Link to="/timeline" className="hover:text-primary transition flex items-center gap-2"><Calendar size={14} /> {t('nav.timeline')}</Link></li>
+              <li><Link to="/quiz" className="hover:text-primary transition flex items-center gap-2"><Target size={14} /> {t('nav.quizzes')}</Link></li>
+              <li><Link to="/forum" className="hover:text-primary transition flex items-center gap-2"><MessageCircle size={14} /> {t('nav.forum')}</Link></li>
+              <li><Link to="/about" className="hover:text-primary transition flex items-center gap-2"><Info size={14} /> {t('nav.aboutUs')}</Link></li>
             </ul>
           </div>
 
           {/* Account */}
           <div>
-            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-sm sm:text-base">Account</h4>
+            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-sm sm:text-base">{t('nav.account')}</h4>
             <ul className="space-y-1.5 sm:space-y-2 text-gray-400 text-xs sm:text-sm">
-              <li><Link to="/dashboard" className="hover:text-primary transition flex items-center gap-2"><LayoutDashboard size={14} /> Dashboard</Link></li>
-              <li><Link to="/settings" className="hover:text-primary transition flex items-center gap-2"><SettingsIcon size={14} /> Settings</Link></li>
-              <li><Link to="/privacy-dashboard" className="hover:text-primary transition flex items-center gap-2"><ShieldCheck size={14} /> Privacy &amp; Data</Link></li>
-              <li><Link to="/support" className="hover:text-primary transition flex items-center gap-2"><Heart size={14} /> Support Us</Link></li>
-              <li><Link to="/login" className="hover:text-primary transition flex items-center gap-2"><LogIn size={14} /> Login</Link></li>
+              <li><Link to="/dashboard" className="hover:text-primary transition flex items-center gap-2"><LayoutDashboard size={14} /> {t('nav.dashboard')}</Link></li>
+              <li><Link to="/settings" className="hover:text-primary transition flex items-center gap-2"><SettingsIcon size={14} /> {t('nav.settings')}</Link></li>
+              <li><Link to="/privacy-dashboard" className="hover:text-primary transition flex items-center gap-2"><ShieldCheck size={14} /> {t('nav.privacyData')}</Link></li>
+              <li><Link to="/support" className="hover:text-primary transition flex items-center gap-2"><Heart size={14} /> {t('nav.supportUs')}</Link></li>
+              <li><Link to="/login" className="hover:text-primary transition flex items-center gap-2"><LogIn size={14} /> {t('nav.login')}</Link></li>
             </ul>
           </div>
 
           {/* Contact */}
           <div className="sm:col-span-2 md:col-span-1">
-            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-sm sm:text-base">Contact Us</h4>
+            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-sm sm:text-base">{t('nav.contactUs')}</h4>
             <div className="space-y-2 sm:space-y-3 text-gray-400 text-xs sm:text-sm">
               <a
                 href="mailto:dinoprojectoriginal@gmail.com"
@@ -356,17 +358,17 @@ export default function MasterLayout({ children }: { children: ReactNode }) {
         {/* Bottom bar */}
         <div className="border-t border-gray-700 py-3 sm:py-4">
           <div className="max-w-6xl mx-auto px-3 sm:px-4 flex flex-col md:flex-row justify-between items-center gap-2 text-xs text-gray-500">
-            <p className="text-center md:text-left">© {new Date().getFullYear()} DinoProject. Built by Ayomide Mathins.</p>
+            <p className="text-center md:text-left">© {new Date().getFullYear()} DinoProject. {t('nav.builtBy')}</p>
             <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
-              <Link to="/privacy" className="hover:text-primary transition">Privacy Policy</Link>
+              <Link to="/privacy" className="hover:text-primary transition">{t('nav.privacyPolicy')}</Link>
               <span aria-hidden="true">•</span>
-              <Link to="/terms" className="hover:text-primary transition">Terms</Link>
+              <Link to="/terms" className="hover:text-primary transition">{t('nav.terms')}</Link>
               <span aria-hidden="true">•</span>
-              <Link to="/paia" className="hover:text-primary transition">PAIA Manual</Link>
+              <Link to="/paia" className="hover:text-primary transition">{t('nav.paiaManual')}</Link>
               <span aria-hidden="true">•</span>
-              <Link to="/privacy-dashboard" className="hover:text-primary transition">Privacy &amp; Data</Link>
+              <Link to="/privacy-dashboard" className="hover:text-primary transition">{t('nav.privacyData')}</Link>
               <span className="hidden sm:inline">•</span>
-              <span className="hidden sm:inline">Made with ❤️ for dinosaur enthusiasts</span>
+              <span className="hidden sm:inline">{t('nav.madeWith')}</span>
             </div>
           </div>
         </div>

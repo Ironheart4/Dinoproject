@@ -112,7 +112,7 @@ const sections: LegalSection[] = [
               </tr>
               <tr>
                 <td>Learning activity</td>
-                <td>Quiz scores, completion dates, favourite dinosaurs, recently viewed items stored in your browser.</td>
+                <td>Quiz scores, completion dates, favourite dinosaurs, recently viewed items and saved interface preferences stored in your browser.</td>
                 <td>Your use of the service.</td>
               </tr>
               <tr>
@@ -329,16 +329,18 @@ const sections: LegalSection[] = [
           schedule for every category. The current technical position is:
         </p>
         <ul>
-          <li>Account, profile, quiz, favourite and forum records persist until they are deleted or a deletion request is processed.</li>
-          <li>Profile pictures are replaced or removed when you change them; they are not automatically removed on account closure because account deletion is not yet automated.</li>
-          <li>Subscription and PayPal order metadata may need to be retained for financial, tax, fraud-prevention and dispute-resolution obligations. The exact period is <LegalPlaceholder>{RETENTION_PLACEHOLDER}</LegalPlaceholder>.</li>
-          <li>Privacy request and consent records are retained as accountability evidence.</li>
+          <li>Account, profile, quiz, favourite and forum records persist until you delete them, close your account in Settings, or a deletion request is processed.</li>
+          <li>Profile pictures are replaced or removed when you change them and deleted when you close your account in Settings.</li>
+          <li>Subscription and PayPal order rows held by DinoProject are deleted when you close your account in Settings. PayPal separately retains its own transaction records as required for financial, tax, fraud-prevention and dispute-resolution obligations; the exact period is <LegalPlaceholder>{RETENTION_PLACEHOLDER}</LegalPlaceholder>.</li>
+          <li>Privacy request records are retained as accountability evidence after account closure, linked only to a de-identified account identifier. Privacy consent history is deleted when you close your account.</li>
           <li>Hosting logs and backups are retained under each provider&rsquo;s settings. DinoProject cannot edit individual backup records.</li>
         </ul>
         <p>
           When information is no longer needed, we will delete it, destroy it, or de-identify it,
-          subject to lawful retention obligations. A deletion request is reviewed before any
-          destructive action so that records which must be retained are not erased.
+          subject to lawful retention obligations. Closing your account in Settings immediately
+          erases the profile and content listed above. A deletion request submitted through the
+          privacy dashboard is reviewed before any destructive action so that records which must
+          be retained are not erased.
         </p>
       </>
     ),
@@ -392,11 +394,18 @@ const sections: LegalSection[] = [
   {
     id: 'exercise-rights',
     title: 'How to exercise your rights',
-    searchText: 'access export correction deletion privacy dashboard request status email',
+    searchText: 'access export correction deletion privacy dashboard request status email settings',
     content: (
       <>
         <p>
-          Signed-in users can use the{' '}
+          Signed-in users can close their account immediately from the{' '}
+          <Link to="/settings">Settings</Link> page. This deletes the profile, profile picture,
+          quiz scores, favourites, forum posts and replies, privacy consent history, and the
+          subscription and PayPal order rows held by DinoProject. Privacy request records are
+          retained only as de-identified accountability evidence.
+        </p>
+        <p>
+          Signed-in users can also use the{' '}
           <Link to="/privacy-dashboard">Privacy &amp; Data Management</Link> page to:
         </p>
         <ul>
@@ -412,24 +421,27 @@ const sections: LegalSection[] = [
           response period and process must be confirmed by the owner.
         </p>
         <p>
-          A deletion request is not an automatic erasure instruction. We review linked records
-          (for example financial records and public forum content) and explain what can be deleted,
-          anonymised, restricted or retained.
+          Submitting a deletion request through the privacy dashboard is not an automatic erasure
+          instruction. We review linked records (for example financial records and public forum
+          content) and explain what can be deleted, anonymised, restricted or retained.
         </p>
       </>
     ),
   },
   {
     id: 'cookies',
-    title: 'Cookies, local storage and preferences',
-    searchText: 'cookies local storage session token theme settings consent banner',
+    title: 'Cookies and local storage',
+    searchText:
+      'cookies local storage session token consent banner recently viewed preferences interface language text size quiz length DinoBot measurement units',
     content: (
       <>
         <p>
-          DinoProject uses browser storage that is necessary to keep you signed in and to remember
-          your interface preferences. The Supabase client stores session information in your
-          browser. The app also stores a copied access token, a cookie-consent choice, theme and
-          accessibility settings, and a list of recently viewed dinosaurs.
+          DinoProject uses browser storage that is necessary to keep you signed in and to
+          remember your cookie choice, recently viewed dinosaurs and interface preferences. The
+          Supabase client stores session information in your browser. The app also stores a copied
+          access token, a cookie-consent choice, a list of recently viewed dinosaurs, and your
+          interface preferences (language, text size, default quiz length, DinoBot visibility and
+          measurement units) in a local browser setting named dino-preferences.
         </p>
         <p>
           We do not currently use third-party advertising cookies or an analytics SDK. If that
@@ -438,7 +450,8 @@ const sections: LegalSection[] = [
         </p>
         <p>
           You can clear browser storage through your browser settings. Clearing it may sign you
-          out and reset preferences.
+          out and clear your cookie choice, recently viewed dinosaurs and saved interface
+          preferences.
         </p>
       </>
     ),

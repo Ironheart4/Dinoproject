@@ -5,6 +5,7 @@
 // - Available to any logged-in user; unauthenticated users are prompted to log in
 import { useState, useRef, useEffect } from "react";
 import { X, Send, User, Loader2, Minimize2, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { DinoBotIcon } from "./DinoIcons";
 import { useAuth } from "../lib/auth";
 import { Link } from "react-router-dom";
@@ -15,13 +16,14 @@ interface Message {
 }
 
 export default function DinoAssistant() {
+  const { t } = useTranslation();
   const { user, token } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
+  const [messages, setMessages] = useState<Message[]>(() => [
     {
       role: "assistant",
-      content: "👋 Hello! I'm DinoBot, your prehistoric guide! Ask me anything about dinosaurs - their diets, sizes, time periods, or specific species!",
+      content: t("assistant.greeting"),
     },
   ]);
   const [input, setInput] = useState("");
@@ -48,7 +50,7 @@ export default function DinoAssistant() {
       setMessages((prev) => [
         ...prev,
         { role: "user", content: input.trim() },
-        { role: "assistant", content: "🔒 Please log in to use DinoBot! Create a free account to chat with me about dinosaurs." },
+        { role: "assistant", content: t("assistant.loginRequiredMessage") },
       ]);
       setInput("");
       return;
@@ -88,19 +90,20 @@ export default function DinoAssistant() {
       if (response.status === 401 || response.status === 403) {
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: `🔒 ${data.message || "Please log in again to use DinoBot."}` },
+          { role: "assistant", content: `🔒 ${data.message || t("assistant.loginAgain")}` },
         ]);
         return;
       }
 
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: data.response || "Sorry, I couldn't process that. Try again!" },
+        { role: "assistant", content: data.response || t("assistant.processError") },
       ]);
     } catch (error) {
+      console.error("DinoBot chat error:", error);
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "🦕 Oops! I'm having trouble connecting. Please try again in a moment!" },
+        { role: "assistant", content: t("assistant.connectionError") },
       ]);
     } finally {
       setLoading(false);
@@ -128,7 +131,8 @@ export default function DinoAssistant() {
       <button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 z-50 p-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-full shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 group"
-        title="Ask DinoBot"
+        title={t("assistant.open")}
+        aria-label={t("assistant.open")}
       >
         <DinoBotIcon size={24} />
         <span className="absolute -top-2 -right-2 w-4 h-4 bg-yellow-400 rounded-full animate-pulse" />
@@ -150,6 +154,7 @@ export default function DinoAssistant() {
             e.stopPropagation();
             setIsOpen(false);
           }}
+          aria-label={t("assistant.close")}
           className="ml-2 text-gray-400 hover:text-white"
         >
           <X className="w-4 h-4" />
@@ -165,19 +170,23 @@ export default function DinoAssistant() {
         <div className="flex items-center gap-2">
           <DinoBotIcon size={24} className="text-white" />
           <div>
-            <h3 className="font-semibold text-white">DinoBot</h3>
-            <p className="text-xs text-green-100">Your free Dino Assistant</p>
+            <h3 className="font-semibold text-white">{t("assistant.chatTitle")}</h3>
+            <p className="text-xs text-green-100">{t("assistant.chatSubtitle")}</p>
           </div>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setIsMinimized(true)}
+            title={t("assistant.minimize")}
+            aria-label={t("assistant.minimize")}
             className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded transition"
           >
             <Minimize2 className="w-4 h-4" />
           </button>
           <button
             onClick={() => setIsOpen(false)}
+            title={t("assistant.close")}
+            aria-label={t("assistant.close")}
             className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded transition"
           >
             <X className="w-4 h-4" />
@@ -233,7 +242,7 @@ export default function DinoAssistant() {
             onClick={retryLastMessage}
             className="w-full flex items-center justify-center gap-2 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg text-sm transition"
           >
-            <RefreshCw className="w-4 h-4" /> Try Again
+            <RefreshCw className="w-4 h-4" /> {t("assistant.retry")}
           </button>
         </div>
       )}
@@ -245,7 +254,7 @@ export default function DinoAssistant() {
             to="/login"
             className="flex items-center justify-center gap-2 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition"
           >
-            Log in to use DinoBot
+            {t("assistant.loginButton")}
           </Link>
         </div>
       )}
@@ -253,16 +262,22 @@ export default function DinoAssistant() {
       {/* Quick suggestions for logged-in users */}
       {user && messages.length <= 2 && (
         <div className="px-4 pb-2 flex flex-wrap gap-2">
-          {["What's the biggest dinosaur?", "Tell me about T-Rex", "When did dinosaurs go extinct?"].map((q) => (
+          {(
+            [
+              "assistant.suggestions.biggest",
+              "assistant.suggestions.trex",
+              "assistant.suggestions.extinct",
+            ] as const
+          ).map((key) => (
             <button
-              key={q}
+              key={key}
               onClick={() => {
-                setInput(q);
+                setInput(t(key));
                 setTimeout(() => sendMessage(), 100);
               }}
               className="text-xs px-3 py-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-full transition"
             >
-              {q}
+              {t(key)}
             </button>
           ))}
         </div>
@@ -277,13 +292,15 @@ export default function DinoAssistant() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Ask about dinosaurs..."
+            placeholder={t("assistant.inputPlaceholder")}
             className="flex-1 px-4 py-2 bg-gray-700 border border-gray-600 rounded-full text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500"
             disabled={loading}
           />
           <button
             onClick={sendMessage}
             disabled={!input.trim() || loading}
+            title={t("assistant.send")}
+            aria-label={t("assistant.send")}
             className="p-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-full transition"
           >
             <Send className="w-5 h-5" />

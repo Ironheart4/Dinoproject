@@ -13,7 +13,7 @@ An interactive 3D dinosaur education platform with quizzes, a community forum, t
 - 💬 **Community Forum** - Public discussions for dinosaur enthusiasts
 - 🤖 **AI Dino Assistant** - Get answers about dinosaurs
 - 🔊 **Dino Sounds** - Hear dinosaur roars (headphones recommended!)
-- 🌙 **Dark Theme** - Easy on the eyes
+- ⚙️ **Preferences** - English, French, Spanish, German, Portuguese and Afrikaans interface, text size, measurement units, default quiz length and DinoBot visibility
 
 ## 🛠️ Tech Stack
 
@@ -86,9 +86,8 @@ dinoproject/
 ```
 
 Profile images require a public Supabase Storage bucket named by `SUPABASE_PROFILE_BUCKET`
-because the API stores public URLs. Set `SUPABASE_SERVICE_KEY` on the backend when the
-bucket does not allow server-side uploads with the anonymous key. Never expose that key
-to either frontend.
+because the API stores public URLs. Set `SUPABASE_SERVICE_KEY` on the backend for server-side
+Storage operations and account deletion; it must never be exposed to either frontend.
 
 ## 🔐 Social sign-in
 

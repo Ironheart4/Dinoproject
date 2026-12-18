@@ -38,6 +38,7 @@ export const ROUTE_CONTRACT: RouteContractEntry[] = [
   { method: "post", path: "/api/auth/logout", auth: "public" },
   { method: "post", path: "/api/auth/refresh", auth: "public" },
   { method: "get", path: "/api/auth/me", auth: "authenticated" },
+  { method: "delete", path: "/api/auth/account", auth: "authenticated" },
 
   // Dinosaurs
   { method: "get", path: "/api/dinosaurs", auth: "public" },

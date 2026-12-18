@@ -5,14 +5,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { useTheme } from '../lib/theme'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line
 } from 'recharts'
 import {
   Heart, Target, Trophy, Flame, LayoutDashboard, ScrollText, User,
-  BookOpen, FileText, Star, Sparkles, Moon, Sun, CreditCard, Save, Loader2, BarChart3,
+  BookOpen, FileText, Star, Sparkles, CreditCard, Save, Loader2, BarChart3,
   ArrowRight, Clock, Zap
 } from 'lucide-react'
 
@@ -53,7 +52,6 @@ interface Activity {
 
 export default function Dashboard() {
   const { token, isAdmin } = useAuth()
-  const { theme, toggleTheme } = useTheme()
 
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [charts, setCharts] = useState<ChartData | null>(null)
@@ -702,25 +700,8 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Preferences & Settings */}
+          {/* Subscription & Settings */}
           <div className="space-y-6">
-            {/* Theme Preference */}
-            <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
-              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2"><Sun size={20} /> Preferences</h3>
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-white">Theme</span>
-                  <p className="text-gray-400 text-sm">Choose light or dark mode</p>
-                </div>
-                <button
-                  onClick={toggleTheme}
-                  className="px-4 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 transition flex items-center gap-2"
-                >
-                  {theme === 'dark' ? <><Moon size={16} /> Dark</> : <><Sun size={16} /> Light</>}
-                </button>
-              </div>
-            </div>
-
             {/* Subscription Status */}
             <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
               <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2"><CreditCard size={20} /> Subscription</h3>

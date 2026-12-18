@@ -1,41 +1,95 @@
-// Settings.tsx — Global Settings Page
-// Comprehensive UI for customizing DinoProject experience
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useSettings } from '../lib/settings'
+// Settings.tsx — Preferences, privacy, data and account settings
+// Only settings with real behavior are shown here: preferences persisted by
+// PreferencesProvider, privacy/data links and self-service account deletion.
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '../lib/auth'
+import { deleteMyAccount } from '../lib/api'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { usePreferences } from '../lib/PreferencesProvider'
 import {
-  Settings as SettingsIcon, Palette, Layout, Type, Zap, Eye, RotateCcw,
-  Accessibility, Grid3X3, List, Check, ShieldCheck, ChevronRight
+  QUIZ_LENGTHS,
+  SUPPORTED_LANGUAGES,
+  type Language,
+  type QuizLength,
+} from '../lib/preferences'
+import {
+  Settings as SettingsIcon, Check, ShieldCheck, ChevronRight,
+  AlertTriangle, Loader2, Trash2, X, Languages, Type, ListChecks,
+  Bot, Ruler, RotateCcw
 } from 'lucide-react'
 
-export default function Settings() {
-  useDocumentTitle('Settings', ' — DinoProject')
-  const { settings, updateSetting, resetSettings } = useSettings()
-  const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'info'; text: string } | null>(null)
+function deleteErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof Error)) return fallback
+  try {
+    const parsed = JSON.parse(error.message) as { error?: string }
+    if (parsed.error) return parsed.error
+  } catch {
+    // Not JSON: use the raw message.
+  }
+  return error.message || fallback
+}
 
-  const showSaveMessage = (text: string, type: 'success' | 'info' = 'success') => {
-    setSaveMessage({ type, text })
-    setTimeout(() => setSaveMessage(null), 3000)
+export default function Settings() {
+  const { t } = useTranslation()
+  useDocumentTitle(t('settings.title'), ' — DinoProject')
+  const { token, user, logout } = useAuth()
+  const { preferences, setPreference, resetPreferences } = usePreferences()
+  const navigate = useNavigate()
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [deleteAcknowledged, setDeleteAcknowledged] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const closeDeleteDialog = () => {
+    if (deleting) return
+    setDeleteOpen(false)
+    setDeleteConfirmText('')
+    setDeleteAcknowledged(false)
+    setDeleteError(null)
   }
 
-  const handleReset = () => {
-    if (confirm('Are you sure? This will reset all settings to defaults.')) {
-      resetSettings()
-      showSaveMessage('Settings reset to defaults', 'info')
+  const openDeleteDialog = () => {
+    setDeleteConfirmText('')
+    setDeleteAcknowledged(false)
+    setDeleteError(null)
+    setDeleteOpen(true)
+  }
+
+  useEffect(() => {
+    if (!deleteOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !deleting) closeDeleteDialog()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleteOpen, deleting])
+
+  const handleDeleteAccount = async () => {
+    if (!token || deleteConfirmText !== 'DELETE' || !deleteAcknowledged || deleting) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteMyAccount(token)
+      setDeleteOpen(false)
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      setDeleteError(deleteErrorMessage(error, t('settings.deleteErrorDefault')))
+    } finally {
+      setDeleting(false)
     }
   }
 
-  const ACCENT_COLORS = [
-    { name: 'Green', value: '#10b981' },
-    { name: 'Blue', value: '#3b82f6' },
-    { name: 'Purple', value: '#8b5cf6' },
-    { name: 'Pink', value: '#ec4899' },
-    { name: 'Amber', value: '#f59e0b' },
-    { name: 'Red', value: '#ef4444' },
-    { name: 'Cyan', value: '#06b6d4' },
-    { name: 'Lime', value: '#84cc16' },
-  ]
+  const smallOptionClass = (active: boolean) =>
+    `rounded-lg px-3 py-2 text-sm font-semibold transition ${
+      active
+        ? 'bg-green-600 text-white'
+        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+    }`
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -43,360 +97,313 @@ export default function Settings() {
       <div className="space-y-2">
         <h1 className="text-3xl lg:text-4xl font-bold font-display text-white flex items-center gap-3">
           <SettingsIcon size={32} className="text-green-400" />
-          Settings
+          {t('settings.title')}
         </h1>
-        <p className="text-gray-400">Customize your DinoProject experience</p>
+        <p className="text-gray-400">{t('settings.subtitle')}</p>
       </div>
 
-      {/* Save Message */}
-      {saveMessage && (
-        <div className={`p-4 rounded-lg border flex items-center gap-3 ${
-          saveMessage.type === 'success'
-            ? 'bg-green-900/30 border-green-700 text-green-400'
-            : 'bg-blue-900/30 border-blue-700 text-blue-400'
-        }`}>
-          <Check size={20} />
-          <span>{saveMessage.text}</span>
+      {/* ===== PREFERENCES ===== */}
+      <section className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-5">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xl font-bold text-white">
+            <ListChecks size={24} className="text-green-400" />
+            <h2>{t('settings.preferencesTitle')}</h2>
+          </div>
+          <p className="text-sm text-gray-400">{t('settings.preferencesIntro')}</p>
+        </div>
+
+        {/* Language */}
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)] sm:items-center">
+          <div>
+            <label htmlFor="pref-language" className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Languages size={18} className="text-green-400" />
+              {t('settings.language')}
+            </label>
+            <p id="pref-language-hint" className="mt-1 text-xs text-gray-400">
+              {t('settings.languageHint')}
+            </p>
+          </div>
+          <select
+            id="pref-language"
+            aria-describedby="pref-language-hint"
+            value={preferences.language}
+            onChange={(event) => setPreference('language', event.target.value as Language)}
+            className="w-full rounded-lg border border-gray-600 bg-gray-700 p-3 text-sm text-white focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+          >
+            {SUPPORTED_LANGUAGES.map((language) => (
+              <option key={language.code} value={language.code}>
+                {t(language.labelKey)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Text size */}
+        <div className="grid gap-3 border-t border-gray-700/70 pt-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)] sm:items-center">
+          <div>
+            <span id="pref-text-size-label" className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Type size={18} className="text-green-400" />
+              {t('settings.textSize')}
+            </span>
+            <p className="mt-1 text-xs text-gray-400">{t('settings.textSizeHint')}</p>
+          </div>
+          <div role="group" aria-labelledby="pref-text-size-label" className="flex gap-2">
+            {(['default', 'large'] as const).map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={preferences.textSize === size}
+                onClick={() => setPreference('textSize', size)}
+                className={`${smallOptionClass(preferences.textSize === size)} flex-1`}
+              >
+                {size === 'default' ? t('settings.textSizeDefault') : t('settings.textSizeLarge')}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Default quiz length */}
+        <div className="grid gap-3 border-t border-gray-700/70 pt-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)] sm:items-center">
+          <div>
+            <label htmlFor="pref-quiz-length" className="text-sm font-semibold text-white">
+              {t('settings.defaultQuizLength')}
+            </label>
+            <p id="pref-quiz-length-hint" className="mt-1 text-xs text-gray-400">
+              {t('settings.defaultQuizLengthHint')}
+            </p>
+          </div>
+          <select
+            id="pref-quiz-length"
+            aria-describedby="pref-quiz-length-hint"
+            value={preferences.defaultQuizLength}
+            onChange={(event) =>
+              setPreference('defaultQuizLength', Number(event.target.value) as QuizLength)
+            }
+            className="w-full rounded-lg border border-gray-600 bg-gray-700 p-3 text-sm text-white focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+          >
+            {QUIZ_LENGTHS.map((count) => (
+              <option key={count} value={count}>
+                {t('settings.questionsCount', { count })}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* DinoBot visibility */}
+        <div className="flex items-center justify-between gap-4 border-t border-gray-700/70 pt-5">
+          <div>
+            <span className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Bot size={18} className="text-green-400" />
+              {t('settings.showDinoBot')}
+            </span>
+            <p className="mt-1 text-xs text-gray-400">{t('settings.showDinoBotHint')}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs text-gray-400">
+              {preferences.showDinoBot ? t('settings.on') : t('settings.off')}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={preferences.showDinoBot}
+              aria-label={t('settings.showDinoBot')}
+              onClick={() => setPreference('showDinoBot', !preferences.showDinoBot)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                preferences.showDinoBot ? 'bg-green-600' : 'bg-gray-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  preferences.showDinoBot ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Measurement units */}
+        <div className="grid gap-3 border-t border-gray-700/70 pt-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)] sm:items-center">
+          <div>
+            <span id="pref-units-label" className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Ruler size={18} className="text-green-400" />
+              {t('settings.units')}
+            </span>
+            <p className="mt-1 text-xs text-gray-400">{t('settings.unitsHint')}</p>
+          </div>
+          <div role="group" aria-labelledby="pref-units-label" className="flex gap-2">
+            {(['metric', 'imperial'] as const).map((units) => (
+              <button
+                key={units}
+                type="button"
+                aria-pressed={preferences.units === units}
+                onClick={() => setPreference('units', units)}
+                className={`${smallOptionClass(preferences.units === units)} flex-1`}
+              >
+                {units === 'metric' ? t('settings.metric') : t('settings.imperial')}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-gray-700/70 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-xs text-gray-400">
+            <Check size={16} className="text-green-400" />
+            {t('settings.savedLocally')}
+          </p>
+          <button
+            type="button"
+            onClick={resetPreferences}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 py-2 text-sm font-semibold text-gray-200 transition hover:border-gray-400 hover:bg-gray-700/50"
+          >
+            <RotateCcw size={16} /> {t('settings.reset')}
+          </button>
+        </div>
+      </section>
+
+      {/* ===== PRIVACY & DATA ===== */}
+      <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-3">
+        <div className="flex items-center gap-2 text-xl font-bold text-white">
+          <ShieldCheck size={24} className="text-green-400" />
+          <h2>{t('settings.privacyDataTitle')}</h2>
+        </div>
+        <p className="text-sm text-gray-400">{t('settings.privacyDataDesc')}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/privacy-dashboard"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm font-semibold rounded-lg transition"
+          >
+            {t('settings.openPrivacyDashboard')} <ChevronRight size={16} />
+          </Link>
+          <Link to="/privacy" className="text-sm text-green-400 hover:underline">
+            {t('nav.privacyPolicy')}
+          </Link>
+          <Link to="/terms" className="text-sm text-green-400 hover:underline">
+            {t('nav.terms')}
+          </Link>
+          <Link to="/paia" className="text-sm text-green-400 hover:underline">
+            {t('nav.paiaManual')}
+          </Link>
+        </div>
+      </div>
+
+      {/* ===== ACCOUNT DANGER ZONE ===== */}
+      {token && user && (
+        <div className="bg-red-950/30 rounded-xl p-6 border border-red-800/70 space-y-3">
+          <div className="flex items-center gap-2 text-xl font-bold text-white">
+            <AlertTriangle size={24} className="text-red-400" />
+            <h2>{t('settings.deleteAccount')}</h2>
+          </div>
+          <p className="text-sm text-gray-300">{t('settings.deleteAccountDesc')}</p>
+          <button
+            type="button"
+            onClick={openDeleteDialog}
+            className="inline-flex items-center gap-2 rounded-lg border border-red-700 bg-red-900/40 px-4 py-2 text-sm font-semibold text-red-200 transition hover:border-red-500 hover:bg-red-800/60"
+          >
+            <Trash2 size={16} /> {t('settings.deleteAccount')}
+          </button>
+
+          {deleteOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-account-title"
+            >
+              <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-red-800/70 bg-gray-900 p-5 shadow-2xl sm:p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 id="delete-account-title" className="text-xl font-bold text-white flex items-center gap-2">
+                    <AlertTriangle size={22} className="text-red-400" />
+                    {t('settings.deleteDialogTitle')}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={closeDeleteDialog}
+                    disabled={deleting}
+                    aria-label={t('settings.closeDialog')}
+                    className="rounded-lg p-1 text-gray-400 transition hover:bg-gray-800 hover:text-white disabled:opacity-50"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <div className="mt-4 space-y-3 text-sm text-gray-300">
+                  <p>{t('settings.deleteIntro')}</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    <li>{t('settings.deleteItem1')}</li>
+                    <li>{t('settings.deleteItem2')}</li>
+                    <li>{t('settings.deleteItem3')}</li>
+                    <li>{t('settings.deleteItem4')}</li>
+                    <li>{t('settings.deleteItem5')}</li>
+                  </ul>
+                  <p>{t('settings.retentionNote')}</p>
+                  <p className="rounded-lg border border-amber-700/60 bg-amber-900/20 p-3 text-amber-100">
+                    {t('settings.subscriptionWarning')}
+                  </p>
+                </div>
+
+                <div className="mt-5 space-y-3">
+                  <div>
+                    <label htmlFor="delete-account-confirm" className="block text-sm font-medium text-gray-300 mb-1">
+                      {t('settings.confirmPrefix')}{' '}
+                      <strong className="text-white">DELETE</strong>{' '}
+                      {t('settings.confirmSuffix')}
+                    </label>
+                    <input
+                      id="delete-account-confirm"
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(event) => setDeleteConfirmText(event.target.value)}
+                      disabled={deleting}
+                      autoComplete="off"
+                      className="w-full rounded-lg border border-gray-600 bg-gray-800 p-3 text-white focus:border-red-400 focus:outline-none disabled:opacity-60"
+                    />
+                  </div>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={deleteAcknowledged}
+                      onChange={(event) => setDeleteAcknowledged(event.target.checked)}
+                      disabled={deleting}
+                      className="mt-1 h-4 w-4 rounded border-gray-500"
+                    />
+                    <span className="text-sm text-gray-300">
+                      {t('settings.acknowledge')}
+                    </span>
+                  </label>
+                  {deleteError && (
+                    <p role="alert" className="rounded-lg border border-red-700 bg-red-900/30 p-3 text-sm text-red-200">
+                      {deleteError}
+                    </p>
+                  )}
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button
+                      type="button"
+                      onClick={closeDeleteDialog}
+                      disabled={deleting}
+                      className="rounded-lg border border-gray-600 px-4 py-2 text-sm font-semibold text-gray-200 transition hover:border-gray-400 disabled:opacity-60"
+                    >
+                      {t('settings.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteAccount()}
+                      disabled={deleting || deleteConfirmText !== 'DELETE' || !deleteAcknowledged}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-gray-700 disabled:text-gray-400"
+                    >
+                      {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                      {deleting ? t('settings.deleting') : t('settings.deletePermanently')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* ===== PRIVACY & DATA ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-3">
-          <div className="flex items-center gap-2 text-xl font-bold text-white">
-            <ShieldCheck size={24} className="text-green-400" />
-            <span>Privacy &amp; Data</span>
-          </div>
-          <p className="text-sm text-gray-400">
-            View and update your information, download a copy of your data, manage optional
-            marketing consent, or submit an access, correction or deletion request.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              to="/privacy-dashboard"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm font-semibold rounded-lg transition"
-            >
-              Open privacy dashboard <ChevronRight size={16} />
-            </Link>
-            <Link to="/privacy" className="text-sm text-green-400 hover:underline">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="text-sm text-green-400 hover:underline">
-              Terms
-            </Link>
-            <Link to="/paia" className="text-sm text-green-400 hover:underline">
-              PAIA Manual
-            </Link>
-          </div>
-        </div>
-
-        {/* ===== SECTION 1: THEME & APPEARANCE ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
-          <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-            <Palette size={24} className="text-purple-400" />
-            <span>Theme & Appearance</span>
-          </div>
-
-          {/* Theme */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-semibold text-white">Theme</h3>
-              <p className="text-sm text-gray-400">Choose between dark and light mode</p>
-            </div>
-            <div className="flex gap-2">
-              {['dark', 'light'].map((theme) => (
-                <button
-                  key={theme}
-                  onClick={() => updateSetting('theme', theme as 'dark' | 'light')}
-                  className={`px-4 py-2 rounded-lg font-medium transition ${
-                    settings.theme === theme
-                      ? 'bg-green-600 text-white'
-                      : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                  }`}
-                >
-                  {theme.charAt(0).toUpperCase() + theme.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Accent Color */}
-          <div className="space-y-2">
-            <div>
-              <h3 className="font-semibold text-white">Accent Color</h3>
-              <p className="text-sm text-gray-400">Customize the primary brand color</p>
-            </div>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-              {ACCENT_COLORS.map((color) => (
-                <button
-                  key={color.value}
-                  onClick={() => updateSetting('accentColor', color.value)}
-                  className="relative group"
-                  title={color.name}
-                >
-                  <div
-                    className={`w-12 h-12 rounded-lg transition transform hover:scale-110 border-2 ${
-                      settings.accentColor === color.value
-                        ? 'border-white scale-110'
-                        : 'border-gray-600 hover:border-gray-400'
-                    }`}
-                    style={{ backgroundColor: color.value }}
-                  />
-                  {settings.accentColor === color.value && (
-                    <Check size={16} className="absolute top-1 right-1 text-white" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Dino Theme */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.dinoTheme}
-              onChange={(e) => updateSetting('dinoTheme', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Dino-Themed UI</h3>
-              <p className="text-sm text-gray-400">Enable playful dinosaur-themed visual style</p>
-            </div>
-          </label>
-        </div>
-
-        {/* ===== SECTION 2: LAYOUT CONTROLS ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
-          <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-            <Layout size={24} className="text-blue-400" />
-            <span>Layout Controls</span>
-          </div>
-
-          {/* Display Mode */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-semibold text-white">Dinosaur Display</h3>
-              <p className="text-sm text-gray-400">Choose how to view dinosaurs</p>
-            </div>
-            <div className="flex gap-2">
-              {[
-                { value: 'grid', icon: Grid3X3, label: 'Grid' },
-                { value: 'list', icon: List, label: 'List' },
-              ].map(({ value, icon: Icon, label }) => (
-                <button
-                  key={value}
-                  onClick={() => updateSetting('layoutMode', value as 'grid' | 'list')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition ${
-                    settings.layoutMode === value
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                  }`}
-                >
-                  <Icon size={18} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Compact Mode */}
-          <div className="space-y-2">
-            <div>
-              <h3 className="font-semibold text-white">Spacing</h3>
-              <p className="text-sm text-gray-400">Adjust UI density and padding</p>
-            </div>
-            <select
-              value={settings.compactMode}
-              onChange={(e) => updateSetting('compactMode', e.target.value as any)}
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:border-green-400 focus:outline-none"
-            >
-              <option value="compact">Compact (minimal spacing)</option>
-              <option value="comfortable">Comfortable (balanced)</option>
-              <option value="spacious">Spacious (maximum spacing)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* ===== SECTION 3: TYPOGRAPHY ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
-          <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-            <Type size={24} className="text-amber-400" />
-            <span>Typography</span>
-          </div>
-
-          {/* Font Size */}
-          <div className="space-y-2">
-            <div>
-              <h3 className="font-semibold text-white">Font Size</h3>
-              <p className="text-sm text-gray-400">Adjust text size for readability</p>
-            </div>
-            <select
-              value={settings.fontSize}
-              onChange={(e) => updateSetting('fontSize', e.target.value as any)}
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:border-green-400 focus:outline-none"
-            >
-              <option value="small">Small</option>
-              <option value="normal">Normal (default)</option>
-              <option value="large">Large</option>
-            </select>
-          </div>
-
-          {/* Dyslexia-Friendly Font */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.dyslexiaFriendly}
-              onChange={(e) => updateSetting('dyslexiaFriendly', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Dyslexia-Friendly Font</h3>
-              <p className="text-sm text-gray-400">Use OpenDyslexic font for better readability</p>
-            </div>
-          </label>
-        </div>
-
-        {/* ===== SECTION 4: PERFORMANCE ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
-          <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-            <Zap size={24} className="text-yellow-400" />
-            <span>Performance</span>
-          </div>
-
-          {/* Reduce Animations */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.reduceAnimations}
-              onChange={(e) => updateSetting('reduceAnimations', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Reduce Animations</h3>
-              <p className="text-sm text-gray-400">Disable animations for better performance & accessibility</p>
-            </div>
-          </label>
-
-          {/* Low Quality Images */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.lowQualityImages}
-              onChange={(e) => updateSetting('lowQualityImages', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Low Quality Images</h3>
-              <p className="text-sm text-gray-400">Reduce image quality for faster loading</p>
-            </div>
-          </label>
-        </div>
-
-        {/* ===== SECTION 5: DINOSAUR DISPLAY ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
-          <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-            <Eye size={24} className="text-green-400" />
-            <span>Dinosaur Display</span>
-          </div>
-
-          {/* Default Sort */}
-          <div className="space-y-2">
-            <div>
-              <h3 className="font-semibold text-white">Default Sort</h3>
-              <p className="text-sm text-gray-400">How to sort dinosaurs by default</p>
-            </div>
-            <select
-              value={settings.defaultSort}
-              onChange={(e) => updateSetting('defaultSort', e.target.value as any)}
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:border-green-400 focus:outline-none"
-            >
-              <option value="name">By Name (A-Z)</option>
-              <option value="period">By Period (Triassic → Cretaceous)</option>
-              <option value="size">By Size (Smallest → Largest)</option>
-              <option value="diet">By Diet (Herbivore → Carnivore)</option>
-            </select>
-          </div>
-
-          {/* Wikipedia Links */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.showWikipediaLinks}
-              onChange={(e) => updateSetting('showWikipediaLinks', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Show Wikipedia Links</h3>
-              <p className="text-sm text-gray-400">Display Wikipedia reference section on dinosaur pages</p>
-            </div>
-          </label>
-
-          {/* AI Suggestions */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.showAISuggestions}
-              onChange={(e) => updateSetting('showAISuggestions', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Show AI Suggestions</h3>
-              <p className="text-sm text-gray-400">Display DinoBot AI Assistant on pages</p>
-            </div>
-          </label>
-
-          {/* Achievements */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.showAchievements}
-              onChange={(e) => updateSetting('showAchievements', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">Show Achievements</h3>
-              <p className="text-sm text-gray-400">Display achievement badges and progress</p>
-            </div>
-          </label>
-        </div>
-
-        {/* ===== SECTION 6: ACCESSIBILITY ===== */}
-        <div className="bg-gray-800/50 rounded-xl p-6 border border-gray-700 space-y-4">
-          <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-            <Accessibility size={24} className="text-cyan-400" />
-            <span>Accessibility</span>
-          </div>
-
-          {/* High Contrast */}
-          <label className="flex items-center gap-3 cursor-pointer hover:bg-gray-700/50 p-3 rounded-lg transition">
-            <input
-              type="checkbox"
-              checked={settings.highContrast}
-              onChange={(e) => updateSetting('highContrast', e.target.checked)}
-              className="w-5 h-5 rounded cursor-pointer"
-            />
-            <div>
-              <h3 className="font-semibold text-white">High Contrast</h3>
-              <p className="text-sm text-gray-400">Increase contrast for better visibility</p>
-            </div>
-          </label>
-        </div>
-
-        {/* ===== RESET BUTTON ===== */}
-        <div className="flex gap-3">
-          <button
-            onClick={handleReset}
-            className="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-lg font-medium transition border border-gray-600 hover:border-gray-500"
-          >
-            <RotateCcw size={18} />
-            Reset to Defaults
-          </button>
-          <div className="flex-1" />
-          <div className="text-sm text-gray-400 flex items-center gap-2 px-4 py-3">
-            <Check size={18} className="text-green-400" />
-            Settings saved automatically
-          </div>
-        </div>
+      <div className="text-sm text-gray-400 flex items-center gap-2 px-1">
+        <Check size={18} className="text-green-400" />
+        {t('settings.footer')}
       </div>
     </div>
   )

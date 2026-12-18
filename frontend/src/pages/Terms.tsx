@@ -122,9 +122,10 @@ const sections: LegalSection[] = [
           to monitor every post.
         </p>
         <p>
-          Deleting an account does not automatically delete public forum content. A deletion
-          request is reviewed under the <Link to="/privacy">Privacy Policy</Link> and may result in
-          deletion, anonymisation or retention where required.
+          Deleting your account from the Settings page removes your forum posts and replies,
+          including replies that other users posted on your threads. Content may still remain in
+          provider backups, and de-identified privacy request evidence may be retained as described
+          in the <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </>
     ),
@@ -286,14 +287,17 @@ const sections: LegalSection[] = [
       <>
         <p>
           We may suspend or terminate your access if you breach these Terms, create a security or
-          legal risk, or if required by law. You may stop using the Service at any time and may
-          request deletion through the{' '}
-          <Link to="/privacy-dashboard">Privacy &amp; Data Management</Link> page.
+          legal risk, or if required by law. You may stop using the Service at any time and close
+          your account from the <Link to="/settings">Settings</Link> page. You can also request
+          deletion through the <Link to="/privacy-dashboard">Privacy &amp; Data Management</Link>{' '}
+          page.
         </p>
         <p>
-          Termination does not automatically delete records that we must retain for legal,
-          financial, security or accountability reasons. The <Link to="/privacy">Privacy Policy</Link>{' '}
-          explains the review process.
+          Closing your account deletes your profile, profile picture, quiz scores, favourites,
+          forum posts and replies, privacy consent history, and the subscription and PayPal order
+          rows held by DinoProject. Privacy request records are retained only as de-identified
+          accountability evidence, and PayPal separately retains its own transaction records. The{' '}
+          <Link to="/privacy">Privacy Policy</Link> explains retention in more detail.
         </p>
       </>
     ),

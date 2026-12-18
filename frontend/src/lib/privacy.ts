@@ -7,10 +7,10 @@
  * PLACEHOLDERS: values in square brackets must be completed and verified by the
  * DinoProject owner before these pages are published as final legal documents.
  */
-export const PRIVACY_POLICY_VERSION = "2026-11-26";
-export const TERMS_VERSION = "2026-12-08";
-export const PRIVACY_LAST_UPDATED = "26 November 2026";
-export const TERMS_LAST_UPDATED = "8 December 2026";
+export const PRIVACY_POLICY_VERSION = "2026-12-18";
+export const TERMS_VERSION = "2026-12-18";
+export const PRIVACY_LAST_UPDATED = "18 December 2026";
+export const TERMS_LAST_UPDATED = "18 December 2026";
 
 /** Existing project contact. The owner should confirm a dedicated privacy address. */
 export const PRIVACY_CONTACT_EMAIL = "dinoprojectoriginal@gmail.com";

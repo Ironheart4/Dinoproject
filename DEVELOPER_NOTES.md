@@ -26,7 +26,7 @@ dinoproject-backend/          ← Root folder (also contains frontend)
 │       ├── main.tsx          ← React entry point
 │       ├── pages/            ← Each page component
 │       ├── components/       ← Reusable UI components
-│       └── lib/              ← Utilities (api, auth, theme)
+│       └── lib/              ← Utilities (api, auth)
 └── admin/                    ← Optional checkout of the separate private admin repo
     └── src/
         ├── App.tsx           ← Admin routes
@@ -284,6 +284,12 @@ async function authMiddleware(req, res, next) {
 - Mobile: Skip 3D for fast load (optimized!)
 - Desktop: 4-second fallback timeout
 
+### Settings.tsx
+- Browser-saved preferences (`dino-preferences`): interface language, text size, default quiz length, DinoBot visibility and measurement units
+- Privacy/data dashboard links and self-service account deletion (blocked while a paid PayPal subscription is active)
+- Preference state/effects live in `lib/PreferencesProvider.tsx` and `lib/preferences.ts`; unit conversion lives in `lib/measurements.ts`
+- Static interface translations live in `src/locales/{en,fr,es,de,pt,af}.ts` via `lib/i18n.ts` (no runtime translation API). Shell, auth, settings, quiz, encyclopedia labels and DinoBot UI are translated; dinosaur, quiz and legal content remain English for now. Add new languages by creating a matching locale file, registering it in `SUPPORTED_LANGUAGES`/`i18n.ts` and the parity tests.
+
 ---
 
 ## 🛠️ KEY COMPONENTS
@@ -291,7 +297,6 @@ async function authMiddleware(req, res, next) {
 ### MasterLayout.tsx
 - Wraps all pages (except Splash)
 - Contains: Header navigation, Footer
-- Handles dark/light theme
 
 ### DinoAssistant.tsx
 - Floating AI chat button (bottom-right)
@@ -326,6 +331,7 @@ async function authMiddleware(req, res, next) {
 |--------|----------|------|-------------|
 | POST | /api/auth/register | No | Create account |
 | GET | /api/auth/me | Yes | Get current user profile |
+| DELETE | /api/auth/account | Yes | Delete own account and app data |
 | PUT | /api/profile | Yes | Update profile |
 
 ### Quizzes

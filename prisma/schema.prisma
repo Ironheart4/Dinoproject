@@ -19,7 +19,8 @@
 //
 // DATABASE PROVIDER:
 // - Uses PostgreSQL (Supabase)
-// - Connection string in DATABASE_URL environment variable
+// - The CLI connection string is read from DATABASE_URL by prisma.config.ts
+// - The runtime client connects through a pg adapter
 //
 // COMMON COMMANDS:
 //   npx prisma generate     → Generate Prisma client
@@ -34,7 +35,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Prisma 7: the connection URL lives in prisma.config.ts for CLI tasks,
+  // and the runtime Prisma client receives a pg adapter (see infrastructure/prisma/client.ts).
 }
 
 // ============================================================================
@@ -57,7 +59,7 @@ model User {
   name      String?  @db.VarChar(100)
   bio       String?
   profilePic String? @map("profile_pic") @db.VarChar(500)
-  role      String   @default("user") @db.VarChar(20) // "user" | "admin"
+  role      String   @default("user") @db.VarChar(20) // "user" | "admin" | "deleted" (retained tombstone)
   createdAt DateTime @default(now()) @map("created_at")
 
   // Relationships (one user has many of these)

@@ -45,4 +45,6 @@ export interface AuthProvider {
   signIn(email: string, password: string): Promise<AuthSignInResult>;
   refresh(refreshToken: string): Promise<AuthRefreshResult>;
   getUser(accessToken: string): Promise<AuthUserInfo | null>;
+  /** Permanently removes the upstream auth identity using server-side admin credentials. */
+  deleteUser(userId: string): Promise<void>;
 }

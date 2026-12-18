@@ -6,14 +6,19 @@
 // - Provider cancellation/errors are shown here instead of silently redirecting.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, ArrowLeft, CheckCircle2, Dna, Loader2, ShieldCheck } from 'lucide-react'
 import { fetchPrivacyConsents, updatePrivacyConsents } from '../lib/api'
 import { PRIVACY_POLICY_VERSION } from '../lib/privacy'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { supabase } from '../lib/supabase'
 
+type OAuthError =
+  | { kind: 'cancelled' }
+  | { kind: 'providerDescription'; description: string }
+
 /** Reads the error Supabase/provider may put in the query string or hash fragment. */
-function readOAuthError(): string | null {
+function readOAuthError(): OAuthError | null {
   if (typeof window === 'undefined') return null
 
   const search = new URLSearchParams(window.location.search)
@@ -25,10 +30,8 @@ function readOAuthError(): string | null {
   const description = params.get('error_description')
 
   if (!code && !description) return null
-  if (code === 'access_denied') {
-    return 'Sign-in was cancelled. You can try again whenever you are ready.'
-  }
-  return description || 'We could not complete sign-in with that provider. Please try again.'
+  if (code === 'access_denied') return { kind: 'cancelled' }
+  return { kind: 'providerDescription', description: description || '' }
 }
 
 /** Error bodies from the API are JSON; fall back to a readable message. */
@@ -46,9 +49,10 @@ function errorMessage(error: unknown, fallback: string): string {
 type Status = 'checking' | 'consent' | 'saving' | 'error'
 
 export default function AuthCallback() {
-  useDocumentTitle('Signing in', ' — DinoProject')
+  const { t } = useTranslation()
+  useDocumentTitle(t('auth.callbackPageTitle'), ' — DinoProject')
   const nav = useNavigate()
-  const [oauthError] = useState<string | null>(readOAuthError)
+  const [oauthError] = useState<OAuthError | null>(readOAuthError)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [status, setStatus] = useState<Status>(oauthError ? 'error' : 'checking')
   const [token, setToken] = useState<string | null>(null)
@@ -71,9 +75,7 @@ export default function AuthCallback() {
       if (!active) return
 
       if (sessionError || !data.session) {
-        setLoadError(
-          sessionError?.message || 'Sign-in was cancelled or the link has expired. Please try again.',
-        )
+        setLoadError(sessionError?.message || t('auth.signInSessionMissing'))
         setStatus('error')
         return
       }
@@ -93,12 +95,7 @@ export default function AuthCallback() {
         }
       } catch (error) {
         if (!active) return
-        setLoadError(
-          errorMessage(
-            error,
-            'Sign-in succeeded, but your privacy preferences could not be loaded. Please retry.',
-          ),
-        )
+        setLoadError(errorMessage(error, t('auth.privacyPrefsLoadFailed')))
         setStatus('error')
       }
     }
@@ -107,17 +104,18 @@ export default function AuthCallback() {
     return () => {
       active = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, nav, oauthError])
 
   async function saveConsent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!token) {
-      setLoadError('Your session expired before consent could be saved. Please sign in again.')
+      setLoadError(t('auth.sessionExpiredConsent'))
       setStatus('error')
       return
     }
     if (!privacyAcknowledged) {
-      setFormError('Please confirm that you have read the Privacy Policy and Terms.')
+      setFormError(t('auth.callbackPrivacyRequired'))
       return
     }
 
@@ -127,7 +125,7 @@ export default function AuthCallback() {
       await updatePrivacyConsents(token, marketingConsent, PRIVACY_POLICY_VERSION, true)
       nav('/', { replace: true })
     } catch (error) {
-      setFormError(errorMessage(error, 'Your privacy preferences could not be saved. Please retry.'))
+      setFormError(errorMessage(error, t('auth.privacyPrefsSaveFailed')))
       setStatus('consent')
     }
   }
@@ -143,7 +141,12 @@ export default function AuthCallback() {
   }
 
   const busy = status === 'checking' || status === 'saving'
-  const shownError = oauthError || loadError
+  const oauthErrorMessage = oauthError
+    ? oauthError.kind === 'cancelled'
+      ? t('auth.signInCancelled')
+      : oauthError.description || t('auth.socialCallbackFailed')
+    : null
+  const shownError = oauthErrorMessage || loadError
 
   return (
     <div className="max-w-md mx-auto px-4 py-12 sm:py-16">
@@ -163,7 +166,7 @@ export default function AuthCallback() {
 
           {shownError ? (
             <>
-              <h2 className="text-xl sm:text-2xl font-bold mb-2 text-white">Sign-in not completed</h2>
+              <h2 className="text-xl sm:text-2xl font-bold mb-2 text-white">{t('auth.signInNotCompleted')}</h2>
               <p className="text-gray-400 text-sm mb-6">{shownError}</p>
               <div className="space-y-3">
                 {!oauthError && (
@@ -172,7 +175,7 @@ export default function AuthCallback() {
                     onClick={() => setAttempt((current) => current + 1)}
                     className="w-full px-4 py-3 bg-primary hover:bg-green-600 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2"
                   >
-                    <Loader2 size={18} /> Retry
+                    <Loader2 size={18} /> {t('auth.retry')}
                   </button>
                 )}
                 <Link
@@ -183,15 +186,15 @@ export default function AuthCallback() {
                       : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
                   }`}
                 >
-                  <ArrowLeft size={18} /> Back to Login
+                  <ArrowLeft size={18} /> {t('auth.backToLogin')}
                 </Link>
               </div>
             </>
           ) : status === 'consent' || status === 'saving' ? (
             <>
-              <h2 className="text-xl sm:text-2xl font-bold mb-2 text-white">One last step</h2>
+              <h2 className="text-xl sm:text-2xl font-bold mb-2 text-white">{t('auth.callbackOneLastStep')}</h2>
               <p className="text-gray-400 text-sm mb-6">
-                Confirm how DinoProject may use your information, then continue to your account.
+                {t('auth.callbackConfirmInfo')}
               </p>
 
               <form onSubmit={saveConsent} className="space-y-4 text-left">
@@ -205,24 +208,24 @@ export default function AuthCallback() {
                     className="mt-1 h-4 w-4 rounded border-gray-500"
                   />
                   <span className="text-sm text-gray-300">
-                    I have read and understood the{' '}
+                    {t('auth.privacyAckPrefix')}{' '}
                     <Link
                       to="/privacy"
                       target="_blank"
                       className="text-green-400 underline hover:text-green-300"
                     >
-                      Privacy Policy
+                      {t('nav.privacyPolicy')}
                     </Link>{' '}
-                    and{' '}
+                    {t('auth.privacyAckAnd')}{' '}
                     <Link
                       to="/terms"
                       target="_blank"
                       className="text-green-400 underline hover:text-green-300"
                     >
-                      Terms and Conditions
+                      {t('auth.termsAndConditions')}
                     </Link>
-                    . I understand how my information is used.{' '}
-                    <span className="text-gray-400">(required)</span>
+                    {t('auth.privacyAckSuffix')}{' '}
+                    <span className="text-gray-400">{t('auth.required')}</span>
                   </span>
                 </label>
 
@@ -235,9 +238,8 @@ export default function AuthCallback() {
                     className="mt-1 h-4 w-4 rounded border-gray-500"
                   />
                   <span className="text-sm text-gray-300">
-                    Send me optional dinosaur facts, quizzes and product updates by email. I can
-                    unsubscribe at any time.{' '}
-                    <span className="text-gray-400">(optional)</span>
+                    {t('auth.callbackMarketingConsent')}{' '}
+                    <span className="text-gray-400">{t('auth.optional')}</span>
                   </span>
                 </label>
 
@@ -250,11 +252,11 @@ export default function AuthCallback() {
                 >
                   {status === 'saving' ? (
                     <>
-                      <Loader2 size={18} className="animate-spin" /> Saving...
+                      <Loader2 size={18} className="animate-spin" /> {t('auth.saving')}
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 size={18} /> Agree and continue
+                      <CheckCircle2 size={18} /> {t('auth.agreeAndContinue')}
                     </>
                   )}
                 </button>
@@ -265,7 +267,7 @@ export default function AuthCallback() {
                   disabled={busy}
                   className="w-full text-xs text-gray-400 hover:text-gray-200 transition"
                 >
-                  Use a different account
+                  {t('auth.useDifferentAccount')}
                 </button>
               </form>
             </>
@@ -273,10 +275,10 @@ export default function AuthCallback() {
             <>
               <h2 className="text-xl sm:text-2xl font-bold mb-2 text-white flex items-center justify-center gap-2">
                 <Loader2 size={22} className="animate-spin text-green-400" />
-                Completing sign-in
+                {t('auth.completingSignIn')}
               </h2>
               <p className="text-gray-400 text-sm">
-                Connecting your account and loading your DinoProject profile...
+                {t('auth.connectingAccount')}
               </p>
             </>
           )}

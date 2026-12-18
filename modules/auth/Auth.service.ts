@@ -1,15 +1,35 @@
-import { NotFoundError, UnauthorizedError } from "../../core/errors";
+import { BadRequestError, NotFoundError, UnauthorizedError } from "../../core/errors";
 import { logger } from "../../core/logger";
+import { DELETED_ACCOUNT_ROLE } from "../../core/types";
 import type { AuthProvider } from "../../infrastructure/auth/AuthProvider";
+import type { StorageProvider } from "../../infrastructure/storage/StorageProvider";
 import type { AuthRepository } from "./Auth.repository";
 import type { LoginBody, RegisterBody } from "./Auth.schemas";
 
 const DEFAULT_ROLE = "user";
+export const DELETED_ACCOUNT_MESSAGE = "Account has been deleted";
 const REGISTERED_MESSAGE = "Registration successful! Please check your email to verify your account.";
+const LAST_ADMIN_MESSAGE = "The last admin account cannot be deleted. Assign another admin first.";
+const ACTIVE_SUBSCRIPTION_MESSAGE =
+  "Cancel your active paid subscription in PayPal before deleting your account.";
+const PAID_PLANS = new Set(["premium", "donor"]);
 
 /** Display name for a user without a stored one: metadata name, else the email prefix, else "User". */
 export function defaultDisplayName(info: { name?: string; email?: string }): string {
   return info.name || info.email?.split("@")[0] || "User";
+}
+
+/**
+ * A paid subscription blocks self-service deletion only while it is active and
+ * unexpired. Historical PayPal orders and cancelled/expired subscriptions do not.
+ */
+export function hasActivePaidSubscription(
+  subscription: { plan: string; status: string; endDate: Date | null } | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!subscription || !PAID_PLANS.has(subscription.plan)) return false;
+  if (subscription.status !== "active") return false;
+  return !subscription.endDate || subscription.endDate.getTime() > now;
 }
 
 /**
@@ -20,6 +40,7 @@ export class AuthService {
   constructor(
     private readonly provider: AuthProvider,
     private readonly repository: AuthRepository,
+    private readonly storage: StorageProvider,
   ) {}
 
   /**
@@ -63,6 +84,7 @@ export class AuthService {
       name: account.name,
       role: DEFAULT_ROLE,
     });
+    if (user.role === DELETED_ACCOUNT_ROLE) throw new UnauthorizedError(DELETED_ACCOUNT_MESSAGE);
 
     // Consent evidence must not block account creation if the new table has not
     // been migrated yet. The failure is logged and retried from Supabase metadata
@@ -91,6 +113,7 @@ export class AuthService {
       name: defaultDisplayName({ name: session.nameFromMetadata, email: input.email }),
       role: DEFAULT_ROLE,
     });
+    if (user.role === DELETED_ACCOUNT_ROLE) throw new UnauthorizedError(DELETED_ACCOUNT_MESSAGE);
 
     if (session.privacyMetadata) {
       try {
@@ -137,5 +160,47 @@ export class AuthService {
       createdAt: user.createdAt,
       subscription: user.subscription,
     };
+  }
+
+  /**
+   * Self-service account closure. Deletes personal app data and the stored
+   * profile picture, removes the Supabase Auth user with the service-role
+   * client, and leaves only a de-identified tombstone when privacy evidence
+   * must be retained. The last remaining admin cannot be deleted.
+   */
+  async deleteAccount(userId: string) {
+    const user = await this.repository.findUserWithSubscription(userId);
+    if (!user) throw new NotFoundError("User not found");
+
+    if (user.role === "admin" && (await this.repository.countAdmins()) <= 1) {
+      throw new BadRequestError(LAST_ADMIN_MESSAGE);
+    }
+
+    if (hasActivePaidSubscription(user.subscription)) {
+      throw new BadRequestError(ACTIVE_SUBSCRIPTION_MESSAGE);
+    }
+
+    const profilePic = user.profilePic;
+    await this.repository.deleteAccountData(userId);
+
+    if (profilePic) {
+      const objectPath = this.storage.publicUrlToObjectPath(profilePic);
+      if (objectPath) {
+        try {
+          await this.storage.removeObject(objectPath);
+        } catch (error) {
+          logger.error("Failed to remove profile picture during account deletion", {
+            userId,
+            message: String(error),
+          });
+        }
+      }
+    }
+
+    // The local tombstone stays if this upstream call fails, so the user can retry.
+    await this.provider.deleteUser(userId);
+    await this.repository.deleteUserIfNoRetainedPrivacyEvidence(userId);
+
+    return { message: "Account deleted successfully" };
   }
 }

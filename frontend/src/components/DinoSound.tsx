@@ -4,6 +4,7 @@
 // - Props: src (audio URL), label (for accessibility), className
 // - Handles crossOrigin and network errors gracefully and provides UI fallbacks
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { VolumeX, Volume1, Volume2, Dna, Loader2, XCircle } from "lucide-react";
 
 type Props = {
@@ -32,7 +33,9 @@ function SoundWave({ isPlaying }: { isPlaying: boolean }) {
   );
 }
 
-export default function DinoSound({ src, className = "", label = "Dinosaur Roar" }: Props) {
+export default function DinoSound({ src, className = "", label }: Props) {
+  const { t } = useTranslation();
+  const displayLabel = label || t("sound.defaultLabel");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(0.7);
@@ -119,7 +122,7 @@ export default function DinoSound({ src, className = "", label = "Dinosaur Roar"
       <div className={`${className} p-4 bg-gray-800 rounded-lg`}>
         <div className="text-gray-400 text-sm flex items-center gap-2">
           <VolumeX size={20} />
-          <span>Sound not available yet</span>
+          <span>{t("sound.unavailable")}</span>
         </div>
       </div>
     );
@@ -137,7 +140,7 @@ export default function DinoSound({ src, className = "", label = "Dinosaur Roar"
               ? "bg-red-600 hover:bg-red-700"
               : "bg-green-600 hover:bg-green-700"
           } disabled:opacity-50 disabled:cursor-not-allowed shadow-lg`}
-          aria-label={label}
+          aria-label={displayLabel}
         >
           {playing ? (
             <SoundWave isPlaying={true} />
@@ -151,7 +154,7 @@ export default function DinoSound({ src, className = "", label = "Dinosaur Roar"
         <div className="flex-1">
           {/* Label */}
           <div className="text-white font-medium text-sm mb-1 flex items-center gap-1">
-            <Dna size={14} className="text-green-400" /> {label}
+            <Dna size={14} className="text-green-400" /> {displayLabel}
           </div>
 
           {/* Progress Bar */}
@@ -186,21 +189,21 @@ export default function DinoSound({ src, className = "", label = "Dinosaur Roar"
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}
             className="w-20 accent-green-500"
-            aria-label="Volume"
+            aria-label={t("sound.volume")}
           />
         </div>
       </div>
 
       {!loaded && !error && (
         <p className="text-xs text-gray-500 mt-2 flex items-center gap-2">
-          <Loader2 size={12} className="animate-spin" /> Loading audio...
+          <Loader2 size={12} className="animate-spin" /> {t("sound.loading")}
         </p>
       )}
       {loaded && !error && (
-        <p className="text-xs text-gray-400 mt-2">🎧 Best experienced with headphones</p>
+        <p className="text-xs text-gray-400 mt-2">🎧 {t("sound.headphones")}</p>
       )}
       {error && (
-        <p className="text-xs text-red-400 mt-2 flex items-center gap-1"><XCircle size={12} /> Failed to load audio</p>
+        <p className="text-xs text-red-400 mt-2 flex items-center gap-1"><XCircle size={12} /> {t("sound.failed")}</p>
       )}
     </div>
   );

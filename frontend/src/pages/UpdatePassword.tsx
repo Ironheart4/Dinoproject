@@ -1,10 +1,14 @@
 // UpdatePassword.tsx — Page to set a new password after recovery
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { Lock, Eye, EyeOff, Loader2, CheckCircle, ShieldCheck, AlertCircle } from 'lucide-react'
 
 export default function UpdatePassword() {
+  const { t } = useTranslation()
+  useDocumentTitle(t('auth.pageTitleUpdate'), ' — DinoProject')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -37,12 +41,12 @@ export default function UpdatePassword() {
           if (errorMsg) {
             setError(errorMsg)
           } else {
-            setError('No active recovery session found. Your link may have expired.')
+            setError(t('auth.noRecoverySession'))
           }
         }
       } catch (err) {
         console.error('Error checking recovery session:', err)
-        setError('Failed to verify recovery session.')
+        setError(t('auth.verifyRecoveryFailed'))
       } finally {
         setInitializing(false)
       }
@@ -65,16 +69,17 @@ export default function UpdatePassword() {
     return () => {
       subscription.unsubscribe()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location])
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
     if (password !== confirmPassword) {
-      setError('Passwords do not match')
+      setError(t('auth.passwordsDoNotMatch'))
       return
     }
     if (password.length < 6) {
-      setError('Password must be at least 6 characters')
+      setError(t('auth.passwordMin'))
       return
     }
 
@@ -97,7 +102,7 @@ export default function UpdatePassword() {
       }
     } catch (err: any) {
       console.error('Unexpected error updating password:', err)
-      setError('An unexpected error occurred.')
+      setError(t('auth.unexpectedError'))
     } finally {
       setLoading(false)
     }
@@ -107,7 +112,7 @@ export default function UpdatePassword() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <Loader2 className="w-10 h-10 text-primary animate-spin" />
-        <p className="text-gray-400">Verifying recovery session...</p>
+        <p className="text-gray-400">{t('auth.verifyingRecovery')}</p>
       </div>
     )
   }
@@ -121,9 +126,9 @@ export default function UpdatePassword() {
           </div>
         </div>
 
-        <h2 className="text-2xl font-bold mb-2 text-white text-center">Set New Password</h2>
+        <h2 className="text-2xl font-bold mb-2 text-white text-center">{t('auth.setNewPasswordTitle')}</h2>
         <p className="text-gray-400 text-center mb-8 text-sm">
-          Please choose a strong password for your DinoProject account.
+          {t('auth.setNewPasswordSubtitle')}
         </p>
 
         {success ? (
@@ -132,19 +137,19 @@ export default function UpdatePassword() {
               <div className="bg-green-500 rounded-full p-2">
                 <CheckCircle className="text-white w-6 h-6" />
               </div>
-              <h3 className="text-green-400 font-bold text-lg">Password Updated!</h3>
+              <h3 className="text-green-400 font-bold text-lg">{t('auth.passwordUpdatedTitle')}</h3>
               <p className="text-green-300/80 text-sm">
-                Your password has been changed successfully.
+                {t('auth.passwordUpdatedMessage')}
               </p>
             </div>
             <p className="text-gray-400 text-sm">
-              Redirecting you to the login page...
+              {t('auth.redirectingToLogin')}
             </p>
             <button 
               onClick={() => nav('/login')}
               className="w-full px-4 py-3 bg-primary hover:bg-green-600 text-white font-semibold rounded-lg transition"
             >
-              Sign In Now
+              {t('auth.signInNow')}
             </button>
           </div>
         ) : !isRecoverySession && error ? (
@@ -152,7 +157,7 @@ export default function UpdatePassword() {
             <div className="bg-red-900/30 border border-red-500/30 rounded-xl p-4 flex items-start gap-3">
               <AlertCircle className="text-red-400 w-5 h-5 mt-0.5 shrink-0" />
               <div>
-                <h3 className="text-red-400 font-semibold text-sm">Invalid or Expired Link</h3>
+                <h3 className="text-red-400 font-semibold text-sm">{t('auth.invalidLinkTitle')}</h3>
                 <p className="text-red-300/80 text-xs mt-1 leading-relaxed">
                   {error}
                 </p>
@@ -162,14 +167,14 @@ export default function UpdatePassword() {
               onClick={() => nav('/forgot-password')}
               className="w-full px-4 py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition"
             >
-              Request New Link
+              {t('auth.requestNewLink')}
             </button>
           </div>
         ) : (
           <form onSubmit={handleUpdate} className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1.5 flex items-center gap-2">
-                <Lock size={16} className="text-gray-400" /> New Password
+                <Lock size={16} className="text-gray-400" /> {t('auth.newPasswordLabel')}
               </label>
               <div className="relative">
                 <input 
@@ -177,7 +182,7 @@ export default function UpdatePassword() {
                   required
                   autoComplete="new-password"
                   className="w-full border border-gray-600 rounded-lg p-3 pr-12 bg-gray-700 text-white placeholder-gray-400 focus:ring-2 focus:ring-primary focus:border-transparent transition" 
-                  placeholder="Enter new password"
+                  placeholder={t('auth.newPasswordPlaceholder')}
                   value={password} 
                   onChange={e => setPassword(e.target.value)} 
                   disabled={loading}
@@ -185,17 +190,19 @@ export default function UpdatePassword() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  title={showPassword ? t('auth.hidePasswords') : t('auth.showPasswords')}
+                  aria-label={showPassword ? t('auth.hidePasswords') : t('auth.showPasswords')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200 transition"
                 >
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
               </div>
-              <p className="text-[10px] text-gray-500 mt-1">Minimum 6 characters recommended.</p>
+              <p className="text-[10px] text-gray-500 mt-1">{t('auth.newPasswordHint')}</p>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1.5 flex items-center gap-2">
-                <Lock size={16} className="text-gray-400" /> Confirm New Password
+                <Lock size={16} className="text-gray-400" /> {t('auth.confirmNewPasswordLabel')}
               </label>
               <input 
                 type={showPassword ? 'text' : 'password'} 
@@ -208,13 +215,13 @@ export default function UpdatePassword() {
                     ? 'border-green-500' 
                     : 'border-gray-600'
                 }`}
-                placeholder="Confirm new password"
+                placeholder={t('auth.confirmNewPasswordPlaceholder')}
                 value={confirmPassword} 
                 onChange={e => setConfirmPassword(e.target.value)} 
                 disabled={loading}
               />
               {confirmPassword && password !== confirmPassword && (
-                <p className="text-red-400 text-xs mt-1">Passwords do not match</p>
+                <p className="text-red-400 text-xs mt-1">{t('auth.passwordsDoNotMatch')}</p>
               )}
             </div>
 
@@ -230,9 +237,9 @@ export default function UpdatePassword() {
               disabled={loading || !password || password !== confirmPassword}
             >
               {loading ? (
-                <><Loader2 size={20} className="animate-spin" /> Updating Password...</>
+                <><Loader2 size={20} className="animate-spin" /> {t('auth.updatingPassword')}</>
               ) : (
-                'Update Password'
+                t('auth.updatePassword')
               )}
             </button>
           </form>

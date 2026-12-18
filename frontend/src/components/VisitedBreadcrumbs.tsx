@@ -1,25 +1,32 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 const STORAGE_KEY = 'dinoproject.visitTrail'
 const MAX_ITEMS = 8
 
-const PAGE_LABELS: Record<string, string> = {
-  '/': 'Welcome',
-  '/home': 'Home',
-  '/encyclopedia': 'Encyclopedia',
-  '/dino-world': 'Dino World',
-  '/timeline': 'Timeline',
-  '/quiz': 'Quiz',
-  '/battle': 'Battle',
-  '/forum': 'Forum',
-  '/about': 'About Us',
-  '/support': 'Support Us',
-  '/support/success': 'Support Confirmation',
-  '/login': 'Login',
-  '/dashboard': 'Dashboard',
-  '/settings': 'Settings',
-  '/privacy': 'Privacy Policy',
+const PAGE_LABEL_KEYS: Record<string, string> = {
+  '/': 'breadcrumb.welcome',
+  '/home': 'breadcrumb.home',
+  '/encyclopedia': 'breadcrumb.encyclopedia',
+  '/dino-world': 'breadcrumb.dinoWorld',
+  '/timeline': 'breadcrumb.timeline',
+  '/quiz': 'breadcrumb.quiz',
+  '/battle': 'breadcrumb.battle',
+  '/forum': 'breadcrumb.forum',
+  '/about': 'breadcrumb.aboutUs',
+  '/support': 'breadcrumb.supportUs',
+  '/support/success': 'breadcrumb.supportConfirmation',
+  '/login': 'breadcrumb.login',
+  '/dashboard': 'breadcrumb.dashboard',
+  '/settings': 'breadcrumb.settings',
+  '/privacy': 'breadcrumb.privacyPolicy',
+  '/privacy-dashboard': 'nav.privacyData',
+  '/terms': 'nav.terms',
+  '/paia': 'nav.paiaManual',
+  '/forgot-password': 'auth.pageTitleForgot',
+  '/update-password': 'auth.pageTitleUpdate',
 }
 
 function normalizePath(pathname: string): string {
@@ -43,23 +50,26 @@ function titleCase(value: string): string {
     .join(' ')
 }
 
-function getLabel(path: string): string {
-  if (PAGE_LABELS[path]) return PAGE_LABELS[path]
+function getLabel(path: string, t: TFunction): string {
+  const labelKey = PAGE_LABEL_KEYS[path]
+  if (labelKey) return t(labelKey)
 
   const dinoMatch = path.match(/^\/dino\/([^/]+)$/)
-  if (dinoMatch) return `Dinosaur #${safeDecode(dinoMatch[1])}`
+  if (dinoMatch) return t('breadcrumb.dinosaur', { id: safeDecode(dinoMatch[1]) })
 
   const categoryMatch = path.match(/^\/forum\/category\/([^/]+)$/)
-  if (categoryMatch) return `Forum: ${titleCase(safeDecode(categoryMatch[1]))}`
+  if (categoryMatch) {
+    return t('breadcrumb.forumCategory', { name: titleCase(safeDecode(categoryMatch[1])) })
+  }
 
   const postMatch = path.match(/^\/forum\/post\/([^/]+)$/)
-  if (postMatch) return `Forum Post #${safeDecode(postMatch[1])}`
+  if (postMatch) return t('breadcrumb.forumPost', { id: safeDecode(postMatch[1]) })
 
   const quizMatch = path.match(/^\/quiz\/([^/]+)$/)
-  if (quizMatch) return 'Quiz'
+  if (quizMatch) return t('breadcrumb.quizShort')
 
   const lastSegment = path.split('/').filter(Boolean).pop()
-  return lastSegment ? titleCase(safeDecode(lastSegment)) : 'Home'
+  return lastSegment ? titleCase(safeDecode(lastSegment)) : t('breadcrumb.home')
 }
 
 function normalizeTrail(trail: string[]): string[] {
@@ -88,6 +98,7 @@ function writeTrail(trail: string[]): void {
 }
 
 export default function VisitedBreadcrumbs() {
+  const { t } = useTranslation()
   const { pathname } = useLocation()
   const currentPath = normalizePath(pathname)
   const [trail, setTrail] = useState<string[]>(() => {
@@ -119,7 +130,7 @@ export default function VisitedBreadcrumbs() {
   }
 
   return (
-    <nav aria-label="Pages visited" className="mb-4 sm:mb-5">
+    <nav aria-label={t('breadcrumb.pagesVisited')} className="mb-4 sm:mb-5">
       <ol className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-gray-400 sm:gap-2 sm:text-sm">
         {visibleTrail.map((path, index) => {
           const isCurrent = index === visibleTrail.length - 1
@@ -132,7 +143,7 @@ export default function VisitedBreadcrumbs() {
               )}
               {isCurrent ? (
                 <span aria-current="page" className="font-medium text-green-400">
-                  {getLabel(path)}
+                  {getLabel(path, t)}
                 </span>
               ) : (
                 <Link
@@ -140,7 +151,7 @@ export default function VisitedBreadcrumbs() {
                   onClick={() => rewindTrail(index)}
                   className="transition-colors hover:text-green-400"
                 >
-                  {getLabel(path)}
+                  {getLabel(path, t)}
                 </Link>
               )}
             </li>

@@ -3,7 +3,13 @@
 // - Fetches random questions from `/api/quiz/random` and manages quiz state, scoring, and saving scores for authenticated users
 // - Questions can be text, image, or identify types (supports image-based questions)
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/auth'
+import { saveScore as saveScoreRequest } from '../lib/api'
+import { pickAttemptQuizId, scorePercentage } from '../lib/quizScoring'
+import { usePreferences } from '../lib/PreferencesProvider'
+import { QUIZ_LENGTHS } from '../lib/preferences'
 import { 
   Brain, FileText, Image, Dna, BarChart3, Loader2, Rocket, 
   Trophy, PartyPopper, ThumbsUp, BookOpen, RefreshCw, Check, 
@@ -16,6 +22,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 interface Question {
   id: number
+  quizId: number
   questionType: 'text' | 'image' | 'identify'
   questionText: string
   imageUrl?: string
@@ -30,7 +37,9 @@ interface Question {
 type Stage = 'setup' | 'quiz' | 'results'
 
 export default function Quiz() {
-  useDocumentTitle('Dinosaur Quiz');
+  const { t } = useTranslation()
+  const { preferences } = usePreferences()
+  useDocumentTitle(t('quiz.pageTitle'));
   const { user, token } = useAuth()
   const [stage, setStage] = useState<Stage>('setup')
   const [questions, setQuestions] = useState<Question[]>([])
@@ -38,10 +47,10 @@ export default function Quiz() {
   const [score, setScore] = useState(0)
   const [answers, setAnswers] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
-  const [questionCount, setQuestionCount] = useState(10)
+  const [questionCount, setQuestionCount] = useState<number>(preferences.defaultQuizLength)
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null)
   const [showFeedback, setShowFeedback] = useState(false)
-  const [savingScore, setSavingScore] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
   async function startQuiz() {
     setLoading(true)
@@ -51,7 +60,7 @@ export default function Quiz() {
       const data = await res.json()
       
       if (data.length === 0) {
-        alert('No quiz questions available yet. Please ask an admin to create some quizzes!')
+        alert(t('quiz.noQuestions'))
         return
       }
       
@@ -62,9 +71,10 @@ export default function Quiz() {
       setAnswers([])
       setSelectedAnswer(null)
       setShowFeedback(false)
+      setSaveStatus('idle')
     } catch (err) {
       console.error(err)
-      alert('Failed to load quiz. Please try again.')
+      alert(t('quiz.loadFailed'))
     } finally {
       setLoading(false)
     }
@@ -99,24 +109,18 @@ export default function Quiz() {
 
   async function saveScore(finalScore: number) {
     if (!token) return
-    setSavingScore(true)
+    const quizId = pickAttemptQuizId(questions)
+    if (!quizId) {
+      setSaveStatus('error')
+      return
+    }
+    setSaveStatus('saving')
     try {
-      await fetch(`${API_BASE}/api/scores`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          quizId: 1, // Default quiz ID for random questions
-          score: finalScore,
-          totalQuestions: questions.length,
-        }),
-      })
+      await saveScoreRequest(quizId, scorePercentage(finalScore, questions.length), token)
+      setSaveStatus('saved')
     } catch (err) {
       console.error('Failed to save score:', err)
-    } finally {
-      setSavingScore(false)
+      setSaveStatus('error')
     }
   }
 
@@ -128,6 +132,7 @@ export default function Quiz() {
     setAnswers([])
     setSelectedAnswer(null)
     setShowFeedback(false)
+    setSaveStatus('idle')
   }
 
   const getOptionClass = (option: 'A' | 'B' | 'C' | 'D') => {
@@ -150,17 +155,17 @@ export default function Quiz() {
     return (
       <div className="max-w-2xl mx-auto px-2 sm:px-0">
         <div className="text-center mb-6 sm:mb-8">
-          <h2 className="text-2xl sm:text-4xl font-bold text-white mb-3 sm:mb-4 flex items-center justify-center gap-2 sm:gap-3"><Dna className="text-green-400" /> Dino Knowledge Quiz</h2>
-          <p className="text-gray-400 text-base sm:text-lg">Test your prehistoric knowledge!</p>
+          <h2 className="text-2xl sm:text-4xl font-bold text-white mb-3 sm:mb-4 flex items-center justify-center gap-2 sm:gap-3"><Dna className="text-green-400" /> {t('quiz.title')}</h2>
+          <p className="text-gray-400 text-base sm:text-lg">{t('quiz.subtitle')}</p>
         </div>
 
         <div className="bg-gray-800 rounded-lg p-4 sm:p-8 text-center">
           <Brain size={64} className="mx-auto text-green-400 mb-4 sm:mb-6 sm:w-24 sm:h-24" />
           
-          <h3 className="text-lg sm:text-xl font-semibold text-white mb-4 sm:mb-6">How many questions would you like?</h3>
+          <h3 className="text-lg sm:text-xl font-semibold text-white mb-4 sm:mb-6">{t('quiz.howMany')}</h3>
           
           <div className="flex justify-center gap-2 sm:gap-3 flex-wrap mb-6 sm:mb-8">
-            {[5, 7, 10, 15, 20].map((count) => (
+            {QUIZ_LENGTHS.map((count) => (
               <button
                 key={count}
                 onClick={() => setQuestionCount(count)}
@@ -170,18 +175,18 @@ export default function Quiz() {
                     : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
                 }`}
               >
-                {count} Questions
+                {t('quiz.questionsCount', { count })}
               </button>
             ))}
           </div>
 
           <div className="bg-gray-700 rounded-lg p-4 mb-6 text-left">
-            <h4 className="font-semibold text-white mb-2">Quiz Features:</h4>
+            <h4 className="font-semibold text-white mb-2">{t('quiz.featuresTitle')}</h4>
             <ul className="text-gray-400 text-sm space-y-1">
-              <li className="flex items-center gap-2"><FileText size={14} /> Text-based questions about dinosaurs</li>
-              <li className="flex items-center gap-2"><Image size={14} /> Image identification challenges</li>
-              <li className="flex items-center gap-2"><Dna size={14} /> "Identify this dinosaur" questions</li>
-              <li className="flex items-center gap-2"><BarChart3 size={14} /> {user ? 'Your score will be saved!' : 'Login to save your scores'}</li>
+              <li className="flex items-center gap-2"><FileText size={14} /> {t('quiz.featureText')}</li>
+              <li className="flex items-center gap-2"><Image size={14} /> {t('quiz.featureImage')}</li>
+              <li className="flex items-center gap-2"><Dna size={14} /> {t('quiz.featureIdentify')}</li>
+              <li className="flex items-center gap-2"><BarChart3 size={14} /> {user ? t('quiz.featureScoreSaved') : t('quiz.featureScoreGuest')}</li>
             </ul>
           </div>
 
@@ -190,7 +195,7 @@ export default function Quiz() {
             disabled={loading}
             className="px-8 py-4 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition text-xl disabled:opacity-50 flex items-center gap-2 mx-auto"
           >
-            {loading ? <><Loader2 className="animate-spin" size={20} /> Loading...</> : <><Rocket size={20} /> Start Quiz</>}
+            {loading ? <><Loader2 className="animate-spin" size={20} /> {t('quiz.loading')}</> : <><Rocket size={20} /> {t('quiz.start')}</>}
           </button>
         </div>
       </div>
@@ -208,10 +213,10 @@ export default function Quiz() {
         <div className="mb-6">
           <div className="flex justify-between items-center mb-2">
             <span className="text-gray-400">
-              Question {currentQ + 1} of {questions.length}
+              {t('quiz.questionOf', { current: currentQ + 1, total: questions.length })}
             </span>
             <span className="text-green-400 font-semibold">
-              Score: {score}/{currentQ + (showFeedback ? 1 : 0)}
+              {t('quiz.scoreLabel', { score, answered: currentQ + (showFeedback ? 1 : 0) })}
             </span>
           </div>
           <div className="w-full bg-gray-700 rounded-full h-3">
@@ -231,14 +236,18 @@ export default function Quiz() {
               q.difficulty === 'hard' ? 'bg-red-900 text-red-300' :
               'bg-yellow-900 text-yellow-300'
             }`}>
-              {q.difficulty === 'easy' ? 'Easy' : q.difficulty === 'hard' ? 'Hard' : 'Medium'}
+              {q.difficulty === 'easy'
+                ? t('quiz.difficulty.easy')
+                : q.difficulty === 'hard'
+                  ? t('quiz.difficulty.hard')
+                  : t('quiz.difficulty.medium')}
             </span>
             <span className={`px-3 py-1 rounded-full text-xs flex items-center gap-1 ${
               q.questionType === 'text' ? 'bg-blue-900 text-blue-300' :
               q.questionType === 'image' ? 'bg-purple-900 text-purple-300' :
               'bg-orange-900 text-orange-300'
             }`}>
-              {q.questionType === 'text' ? <FileText size={12} /> : q.questionType === 'image' ? <Image size={12} /> : <Dna size={12} />} {q.questionType}
+              {q.questionType === 'text' ? <FileText size={12} /> : q.questionType === 'image' ? <Image size={12} /> : <Dna size={12} />} {t(`quiz.type.${q.questionType}`)}
             </span>
           </div>
 
@@ -247,7 +256,7 @@ export default function Quiz() {
             <div className="mb-6">
               <img
                 src={q.imageUrl}
-                alt="Question"
+                alt={t('quiz.imageAlt')}
                 loading="lazy"
                 className="w-full max-h-64 object-contain rounded-lg bg-gray-900"
               />
@@ -286,10 +295,13 @@ export default function Quiz() {
                 : 'bg-red-900/50 text-red-300'
             }`}>
               {selectedAnswer === q.correctAnswer ? (
-                <p className="text-lg font-semibold flex items-center justify-center gap-2"><PartyPopper size={20} /> Correct!</p>
+                <p className="text-lg font-semibold flex items-center justify-center gap-2"><PartyPopper size={20} /> {t('quiz.correct')}</p>
               ) : (
                 <p className="text-lg font-semibold flex items-center justify-center gap-2">
-                  <X size={20} /> Incorrect! The answer was {q.correctAnswer}: {q[`option${q.correctAnswer}` as keyof Question]}
+                  <X size={20} /> {t('quiz.incorrectAnswer', {
+                    letter: q.correctAnswer,
+                    answer: String(q[`option${q.correctAnswer}` as keyof Question]),
+                  })}
                 </p>
               )}
             </div>
@@ -301,12 +313,12 @@ export default function Quiz() {
 
   // RESULTS STAGE
   if (stage === 'results') {
-    const percentage = Math.round((score / questions.length) * 100)
+    const percentage = scorePercentage(score, questions.length)
     const getMessage = () => {
-      if (percentage >= 90) return { icon: Trophy, text: 'Outstanding! You\'re a dino expert!', color: 'text-yellow-400' }
-      if (percentage >= 70) return { icon: PartyPopper, text: 'Great job! You know your dinosaurs!', color: 'text-green-400' }
-      if (percentage >= 50) return { icon: ThumbsUp, text: 'Not bad! Keep learning!', color: 'text-blue-400' }
-      return { icon: BookOpen, text: 'Keep studying! You\'ll improve!', color: 'text-purple-400' }
+      if (percentage >= 90) return { icon: Trophy, text: t('quiz.result.expert'), color: 'text-yellow-400' }
+      if (percentage >= 70) return { icon: PartyPopper, text: t('quiz.result.great'), color: 'text-green-400' }
+      if (percentage >= 50) return { icon: ThumbsUp, text: t('quiz.result.notBad'), color: 'text-blue-400' }
+      return { icon: BookOpen, text: t('quiz.result.keepStudying'), color: 'text-purple-400' }
     }
     const result = getMessage()
     const ResultIcon = result.icon
@@ -315,7 +327,7 @@ export default function Quiz() {
       <div className="max-w-2xl mx-auto text-center">
         <div className="bg-gray-800 rounded-lg p-8">
           <ResultIcon size={96} className={`mx-auto mb-4 ${result.color}`} />
-          <h2 className="text-3xl font-bold text-white mb-2">Quiz Complete!</h2>
+          <h2 className="text-3xl font-bold text-white mb-2">{t('quiz.complete')}</h2>
           <p className="text-gray-400 mb-6">{result.text}</p>
 
           <div className="bg-gradient-to-r from-green-600 to-green-700 rounded-lg p-8 mb-6">
@@ -325,23 +337,36 @@ export default function Quiz() {
             <div className="text-2xl text-green-200">{percentage}%</div>
           </div>
 
-          {savingScore && (
-            <p className="text-gray-400 mb-4 flex items-center justify-center gap-2"><Save size={16} className="animate-pulse" /> Saving your score...</p>
+          {saveStatus === 'saving' && (
+            <p className="text-gray-400 mb-4 flex items-center justify-center gap-2"><Save size={16} className="animate-pulse" /> {t('quiz.savingScore')}</p>
           )}
 
-          {user && !savingScore && (
-            <p className="text-green-400 mb-4 flex items-center justify-center gap-2"><CircleCheck size={16} /> Score saved to your profile!</p>
+          {user && saveStatus === 'saved' && (
+            <p className="text-green-400 mb-4 flex items-center justify-center gap-2"><CircleCheck size={16} /> {t('quiz.scoreSaved')}</p>
+          )}
+
+          {user && saveStatus === 'error' && (
+            <div role="alert" className="mb-4 flex flex-col items-center gap-2 text-red-400">
+              <p className="flex items-center justify-center gap-2"><X size={16} /> {t('quiz.scoreSaveError')}</p>
+              <button
+                type="button"
+                onClick={() => void saveScore(score)}
+                className="inline-flex items-center gap-2 rounded-lg border border-red-500/60 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:bg-red-900/30"
+              >
+                <RefreshCw size={14} /> {t('quiz.retrySave')}
+              </button>
+            </div>
           )}
 
           {!user && (
             <p className="text-yellow-400 mb-4 flex items-center justify-center gap-2">
-              <Lightbulb size={16} /> <a href="/login" className="underline">Login</a> to save your scores and track progress!
+              <Lightbulb size={16} /> <Link to="/login" className="underline">{t('nav.login')}</Link> {t('quiz.loginToSave')}
             </p>
           )}
 
           {/* Answer Summary */}
           <div className="bg-gray-700 rounded-lg p-4 mb-6 text-left">
-            <h4 className="font-semibold text-white mb-3">Summary:</h4>
+            <h4 className="font-semibold text-white mb-3">{t('quiz.summary')}</h4>
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, i) => (
                 <div
@@ -351,7 +376,12 @@ export default function Quiz() {
                       ? 'bg-green-600 text-white'
                       : 'bg-red-600 text-white'
                   }`}
-                  title={`Q${i + 1}: ${answers[i] === q.correctAnswer ? 'Correct' : 'Wrong'}`}
+                  title={t('quiz.summaryItem', {
+                    number: i + 1,
+                    result: answers[i] === q.correctAnswer
+                      ? t('quiz.correctShort')
+                      : t('quiz.wrongShort'),
+                  })}
                 >
                   {i + 1}
                 </div>
@@ -362,11 +392,15 @@ export default function Quiz() {
           {/* Share Results */}
           <div className="mb-6">
             <p className="text-gray-400 text-sm mb-2 flex items-center justify-center gap-1">
-              <Share2 size={14} /> Share your score:
+              <Share2 size={14} /> {t('quiz.shareLabel')}
             </p>
             <SocialShare
-              title="DinoProject Quiz Results"
-              text={`I scored ${score}/${questions.length} (${percentage}%) on the DinoProject dinosaur quiz! Can you beat my score?`}
+              title={t('quiz.shareTitle')}
+              text={t('quiz.shareText', {
+                score,
+                total: questions.length,
+                percentage,
+              })}
               hashtags={['DinoProject', 'DinosaurQuiz', 'DinoTrivia']}
               variant="icons"
               className="justify-center"
@@ -378,14 +412,14 @@ export default function Quiz() {
               onClick={restartQuiz}
               className="px-8 py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition flex items-center gap-2"
             >
-              <RefreshCw size={18} /> Try Again
+              <RefreshCw size={18} /> {t('quiz.tryAgain')}
             </button>
-            <a
-              href="/encyclopedia"
+            <Link
+              to="/encyclopedia"
               className="px-8 py-3 bg-gray-600 text-white font-bold rounded-lg hover:bg-gray-500 transition flex items-center gap-2"
             >
-              <BookOpen size={18} /> Study More
-            </a>
+              <BookOpen size={18} /> {t('quiz.studyMore')}
+            </Link>
           </div>
         </div>
       </div>

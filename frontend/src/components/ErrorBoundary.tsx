@@ -26,6 +26,8 @@
 // ============================================================
 import { Component, ErrorInfo, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 // ============================================================
 // TYPE DEFINITIONS
@@ -35,6 +37,10 @@ import { Link } from 'react-router-dom'
 interface Props {
   children: ReactNode      // Child components to wrap
   fallback?: ReactNode     // Optional custom error UI
+}
+
+interface InnerProps extends Props {
+  t: TFunction
 }
 
 /** Internal state for error tracking */
@@ -48,8 +54,8 @@ interface State {
 // ERROR BOUNDARY COMPONENT (Class-based - required for error boundaries)
 // ============================================================
 
-export default class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
+class ErrorBoundaryInner extends Component<InnerProps, State> {
+  constructor(props: InnerProps) {
     super(props)
     this.state = { hasError: false, error: null, errorInfo: null }
   }
@@ -90,6 +96,7 @@ export default class ErrorBoundary extends Component<Props, State> {
       }
 
       // Default friendly error UI
+      const { t } = this.props
       return (
         <div className="min-h-[60vh] flex items-center justify-center p-8">
           <div className="max-w-md w-full text-center">
@@ -98,20 +105,19 @@ export default class ErrorBoundary extends Component<Props, State> {
             
             {/* Error title - dinosaur themed */}
             <h1 className="text-3xl font-bold text-white mb-4">
-              Oops! Something went extinct...
+              {t('errorBoundary.title')}
             </h1>
             
             {/* Friendly error message */}
             <p className="text-gray-400 mb-6">
-              Don't worry, it's not the asteroid! We encountered an unexpected error.
-              Our paleontologists are investigating.
+              {t('errorBoundary.message')}
             </p>
 
             {/* Collapsible technical details for debugging */}
             {this.state.error && (
               <details className="mb-6 text-left bg-gray-800 rounded-lg p-4">
                 <summary className="text-gray-300 cursor-pointer hover:text-white">
-                  Technical Details
+                  {t('errorBoundary.technicalDetails')}
                 </summary>
                 <pre className="mt-3 text-xs text-red-400 overflow-auto p-2 bg-gray-900 rounded">
                   {this.state.error.toString()}
@@ -125,13 +131,13 @@ export default class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
                 className="px-6 py-3 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition"
               >
-                Try Again
+                {t('errorBoundary.tryAgain')}
               </button>
               <Link
                 to="/home"
                 className="px-6 py-3 bg-gray-700 text-white rounded-xl font-semibold hover:bg-gray-600 transition"
               >
-                Go Home
+                {t('errorBoundary.goHome')}
               </Link>
             </div>
           </div>
@@ -141,4 +147,9 @@ export default class ErrorBoundary extends Component<Props, State> {
 
     return this.props.children
   }
+}
+
+export default function ErrorBoundary(props: Props) {
+  const { t } = useTranslation()
+  return <ErrorBoundaryInner {...props} t={t} />
 }

@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { logger } from "../core/logger";
+import { DELETED_ACCOUNT_ROLE } from "../core/types";
 import type { AuthProvider } from "../infrastructure/auth/AuthProvider";
-import { defaultDisplayName } from "../modules/auth/Auth.service";
+import { defaultDisplayName, DELETED_ACCOUNT_MESSAGE } from "../modules/auth/Auth.service";
 import type { AuthRepository } from "../modules/auth/Auth.repository";
 
 /**
@@ -11,6 +12,12 @@ import type { AuthRepository } from "../modules/auth/Auth.repository";
  */
 type AuthProfileStore = Pick<AuthRepository, "findOrCreateUser"> &
   Partial<Pick<AuthRepository, "recordMetadataConsentIfMissing" | "backfillMissingName">>;
+
+/**
+ * Route-scoped marker set by the account-deletion retry route before auth runs.
+ * All other authenticated routes reject a `deleted` tombstone.
+ */
+export const ALLOW_DELETED_ACCOUNT_LOCAL = "allowDeletedAccount";
 
 export function createAuthMiddleware(
   authProvider: AuthProvider,
@@ -43,6 +50,20 @@ export function createAuthMiddleware(
         name: defaultDisplayName(authUser),
         role: "user",
       });
+
+      // A partially failed account deletion leaves a de-identified tombstone
+      // while the Supabase identity may still exist. Only the account-deletion
+      // retry route may use it, and no tombstone may restore its name or
+      // recreate privacy consent evidence.
+      if (profile.role === DELETED_ACCOUNT_ROLE) {
+        if (res.locals[ALLOW_DELETED_ACCOUNT_LOCAL] !== true) {
+          res.status(401).json({ error: DELETED_ACCOUNT_MESSAGE });
+          return;
+        }
+        req.user = { id: profile.id, name: profile.name, role: profile.role, email: authUser.email };
+        next();
+        return;
+      }
 
       // A trigger-created profile may have no display name when the provider
       // supplies no metadata. Fill only a missing name from the verified Auth

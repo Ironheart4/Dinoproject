@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BadRequestError, UnauthorizedError } from "../../core/errors";
+import { BadRequestError, InternalError, UnauthorizedError } from "../../core/errors";
 import { logger } from "../../core/logger";
 import type {
   AuthProvider,
@@ -41,7 +41,11 @@ function readDisplayName(metadata: Record<string, unknown> | undefined): string 
 }
 
 export class SupabaseAuthProvider implements AuthProvider {
-  constructor(private readonly supabase: SupabaseClient) {}
+  constructor(
+    private readonly supabase: SupabaseClient,
+    /** Service-role client used only for Auth admin operations (account deletion). */
+    private readonly adminClient: SupabaseClient,
+  ) {}
 
   async signUp(input: AuthSignUpInput): Promise<AuthSignUpResult> {
     const { data, error } = await this.supabase.auth.signUp({
@@ -112,5 +116,14 @@ export class SupabaseAuthProvider implements AuthProvider {
       name: readDisplayName(metadata),
       privacyMetadata: readPrivacyMetadata(metadata),
     };
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    const { error } = await this.adminClient.auth.admin.deleteUser(userId);
+    if (!error) return;
+    // Treat an already-deleted Auth user as success so an interrupted request can be retried.
+    if (error.status === 404 || error.code === "user_not_found") return;
+    logger.error("Supabase delete user error", { userId, message: error.message });
+    throw new InternalError("Failed to delete account");
   }
 }

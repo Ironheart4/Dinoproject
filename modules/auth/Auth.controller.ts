@@ -33,4 +33,9 @@ export class AuthController {
     if (!req.user?.id) throw new UnauthorizedError("Invalid token");
     res.json(await this.service.me(req.user.id, req.user.email));
   });
+
+  deleteAccount = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!req.user?.id) throw new UnauthorizedError("Invalid token");
+    res.json(await this.service.deleteAccount(req.user.id));
+  });
 }

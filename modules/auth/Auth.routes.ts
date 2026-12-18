@@ -2,6 +2,8 @@ import { Router } from "express";
 import type { RequestHandler } from "express";
 import type { PrismaClient } from "@prisma/client";
 import type { AuthProvider } from "../../infrastructure/auth/AuthProvider";
+import type { StorageProvider } from "../../infrastructure/storage/StorageProvider";
+import { ALLOW_DELETED_ACCOUNT_LOCAL } from "../../middleware/auth";
 import { validateRequest } from "../../middleware/validateRequest";
 import { AuthController } from "./Auth.controller";
 import { AuthRepository } from "./Auth.repository";
@@ -16,14 +18,21 @@ import { AuthService } from "./Auth.service";
 export interface AuthRouterDeps {
   getPrisma: () => PrismaClient | undefined;
   authProvider: AuthProvider;
+  storageProvider: StorageProvider;
   authMiddleware: RequestHandler;
   authLimiter: RequestHandler;
 }
 
-/** Auth routes: register and login are rate limited; `me` requires a valid token. */
+/** Marks the account-deletion route so a deleted tombstone can retry an interrupted closure. */
+const allowDeletedAccountRetry: RequestHandler = (_req, res, next) => {
+  res.locals[ALLOW_DELETED_ACCOUNT_LOCAL] = true;
+  next();
+};
+
+/** Auth routes: register and login are rate limited; `me` and account deletion require a valid token. */
 export function createAuthRouter(deps: AuthRouterDeps): Router {
   const repository = new AuthRepository(deps.getPrisma);
-  const service = new AuthService(deps.authProvider, repository);
+  const service = new AuthService(deps.authProvider, repository, deps.storageProvider);
   const controller = new AuthController(service);
 
   const router = Router();
@@ -37,6 +46,12 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     deps.authMiddleware,
     validateRequest(authEmptyQuerySchema, "query"),
     controller.me,
+  );
+  router.delete(
+    "/api/auth/account",
+    allowDeletedAccountRetry,
+    deps.authMiddleware,
+    controller.deleteAccount,
   );
 
   return router;

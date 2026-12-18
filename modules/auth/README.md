@@ -15,6 +15,7 @@ Routes (see `docs/api-reference.md`):
 - `POST /api/auth/register`, `POST /api/auth/login` (public, rate limited)
 - `POST /api/auth/logout`, `POST /api/auth/refresh` (public)
 - `GET /api/auth/me` (user)
+- `DELETE /api/auth/account` (authenticated self-service account deletion)
 
 Rules:
 - Registration checks, in order: name, email and password present; password at least 6 characters; email contains `@`;
@@ -29,8 +30,13 @@ Rules:
 - OAuth users (Google, Facebook) are provisioned by the database trigger and loaded on the first
   authenticated request; no client-supplied provider metadata is required. A null or empty display name
   is filled once from verified provider metadata; a stored name is never replaced.
-- Logout calls Supabase `signOut` on the server client. Access tokens are stateless JWTs and stay valid until they
-  expire; revoking them early would need a Supabase admin sign-out.
+- Logout is a stateless acknowledgement. The browser calls Supabase `signOut()` to revoke its refresh token;
+  access tokens are stateless JWTs and stay valid until they expire.
 - The `authMiddleware` (`middleware/auth.ts`) verifies the bearer token through `AuthProvider` and loads or creates the
   profile through `AuthRepository`. It also copies registration privacy metadata from Supabase once, without
   overwriting existing consent rows.
+- Account deletion uses the service-role Supabase client to delete the Auth user, deletes explicit child rows in one
+  transaction (live foreign keys may not cascade), removes the stored profile picture, and keeps only a de-identified
+  `users` tombstone when `privacy_requests` records must be retained. The last remaining admin and users with an active
+  paid subscription cannot be deleted. Only `DELETE /api/auth/account` accepts a `deleted` tombstone so an interrupted
+  upstream deletion can be retried; every other authenticated route rejects it without restoring name or consent data.

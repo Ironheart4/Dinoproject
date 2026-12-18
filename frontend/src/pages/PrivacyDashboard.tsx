@@ -516,9 +516,11 @@ export default function PrivacyDashboard() {
           <FileText size={20} className="text-purple-400" aria-hidden="true" /> Privacy requests
         </h2>
         <p className="mt-2 text-sm text-gray-300">
-          Submit an access, correction or deletion request. We may need to verify your identity
-          before acting. A deletion request is reviewed before anything is erased: financial records
-          and public forum content may need to be retained, restricted or anonymised.
+          Submit an access, correction or deletion request. You can close your account immediately
+          from the <Link className="text-green-400 underline" to="/settings">Settings</Link> page.
+          We may need to verify your identity before acting on a request submitted here. A deletion
+          request is reviewed before anything is erased: financial records and public forum content
+          may need to be retained, restricted or anonymised.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3">
@@ -546,7 +548,9 @@ export default function PrivacyDashboard() {
                 Submitting this request does not delete your account immediately. We review linked
                 records first. Records required for financial, tax, fraud-prevention, security or
                 accountability purposes may be retained, and public forum content may be deleted,
-                anonymised or retained under the policy in the Privacy Policy.
+                anonymised or retained under the policy in the Privacy Policy. For immediate
+                self-service closure, use Delete account in{' '}
+                <Link className="text-green-300 underline" to="/settings">Settings</Link>.
               </p>
             </div>
           )}

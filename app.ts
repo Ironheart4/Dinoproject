@@ -70,7 +70,7 @@ export function createApp(deps: AppDependencies) {
 
   app.use(createHealthRouter(getPrisma));
   app.get("/", (_req, res) => res.json({ message: "🦖 DinoProject Backend — READY TO ROAR! 🔥" }));
-  app.use(createAuthRouter({ getPrisma, authProvider: deps.authProvider, authMiddleware, authLimiter: deps.authLimiter }));
+  app.use(createAuthRouter({ getPrisma, authProvider: deps.authProvider, storageProvider: deps.storageProvider, authMiddleware, authLimiter: deps.authLimiter }));
   app.use(createDinosaursRouter({ getPrisma, authMiddleware, adminMiddleware }));
   app.use(createQuizzesRouter({ getPrisma, authMiddleware, adminMiddleware }));
   app.use(createScoresRouter({ getPrisma, authMiddleware }));

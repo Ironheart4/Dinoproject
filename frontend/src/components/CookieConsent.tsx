@@ -6,8 +6,10 @@
 import { useState, useEffect } from "react";
 import { Cookie } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 export default function CookieConsent() {
+  const { t } = useTranslation();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -30,18 +32,16 @@ export default function CookieConsent() {
     <div
       className="fixed bottom-0 left-0 right-0 z-50 p-4 bg-gray-900/95 backdrop-blur-sm border-t border-gray-700 shadow-lg animate-slide-up"
       role="region"
-      aria-label="Browser storage notice"
+      aria-label={t("cookie.aria")}
     >
       <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <Cookie className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
           <div className="text-sm text-gray-300">
             <p>
-              DinoProject stores a small amount of information in your browser to keep you signed
-              in and remember your preferences. We do not use advertising or third-party analytics
-              cookies.{" "}
+              {t("cookie.text")}{" "}
               <Link to="/privacy" className="text-green-400 hover:underline">
-                Privacy Policy
+                {t("nav.privacyPolicy")}
               </Link>
             </p>
           </div>
@@ -51,13 +51,13 @@ export default function CookieConsent() {
             to="/privacy-dashboard"
             className="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors"
           >
-            Privacy settings
+            {t("cookie.privacySettings")}
           </Link>
           <button
             onClick={acknowledge}
             className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
-            Got it
+            {t("cookie.gotIt")}
           </button>
         </div>
       </div>

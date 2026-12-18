@@ -7,12 +7,21 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { PreferencesProvider } from './lib/PreferencesProvider'
+import { applyPreferencesToDocument, loadPreferences } from './lib/preferences'
+import './lib/i18n'
 import './styles.css'
+
+// Apply persisted language/text-size attributes before the first render to
+// avoid a visible flash of default preferences.
+applyPreferencesToDocument(loadPreferences())
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <PreferencesProvider>
+        <App />
+      </PreferencesProvider>
     </BrowserRouter>
   </React.StrictMode>
 ) 

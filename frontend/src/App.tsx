@@ -2,7 +2,7 @@
 // App.tsx — Main Application Router & Global Providers
 // ============================================================================
 // PURPOSE: This is the root component that sets up:
-//   1. Global providers (Theme, Auth) that wrap the entire app
+//   1. Auth state and route-level preference checks (PreferencesProvider lives in main.tsx)
 //   2. Route configuration - maps URLs to page components
 //   3. Global components (CookieConsent, DinoAssistant) shown on all pages
 //
@@ -22,7 +22,6 @@
 //
 // PROVIDERS HIERARCHY:
 //   ErrorBoundary    → Catches JS errors, shows fallback UI
-//     ThemeProvider  → Dark/light mode state
 //       AuthProvider → User authentication state
 //         Routes     → Page components
 //
@@ -68,80 +67,75 @@ import ErrorBoundary from './components/ErrorBoundary'    // Catches errors, pre
 
 // Context providers - wrap app to provide global state
 import { AuthProvider } from './lib/auth'    // Login/logout state, user info
-import { ThemeProvider } from './lib/theme'  // Dark/light mode
-import { SettingsProvider } from './lib/settings'  // User settings & preferences
+import { usePreferences } from './lib/PreferencesProvider'
 
 export default function App() {
+  const { preferences } = usePreferences()
+
   return (
     // ErrorBoundary: If any child throws an error, show fallback instead of crashing
     <ErrorBoundary>
-      {/* ThemeProvider: Provides dark/light mode to all components */}
-      <ThemeProvider>
-        {/* SettingsProvider: Provides user settings & preferences to all components */}
-        <SettingsProvider>
-          {/* AuthProvider: Provides user, login/logout functions to all components */}
-          <AuthProvider>
-            <Routes>
-              {/* ================================================================
-                  SPLASH PAGE - Landing page WITHOUT header/footer
-                  This is the first thing users see when visiting the site root
-              ================================================================ */}
-              <Route path="/" element={<Splash />} />
+      {/* AuthProvider: Provides user, login/logout functions to all components */}
+      <AuthProvider>
+        <Routes>
+          {/* ================================================================
+              SPLASH PAGE - Landing page WITHOUT header/footer
+              This is the first thing users see when visiting the site root
+          ================================================================ */}
+          <Route path="/" element={<Splash />} />
 
-              {/* OAuth callback is top-level so the provider redirect lands on a
-                  focused status page rather than a full app layout. */}
-              <Route path="/auth/callback" element={<AuthCallback />} />
-              
-              {/* ================================================================
-                  MAIN APP ROUTES - All wrapped in MasterLayout (header + footer)
-                  The nested Routes allows MasterLayout to render around all pages
-              ================================================================ */}
-              <Route path="/*" element={
-                <MasterLayout>
-                  <Routes>
-                    {/* PUBLIC ROUTES - Anyone can access */}
-                    <Route path="/home" element={<Home />} />
-                    <Route path="/encyclopedia" element={<Encyclopedia />} />
-                    <Route path="/dino-world" element={<DinoWorld />} />
-                    <Route path="/dino/:id" element={<DinoDetail />} />
-                    <Route path="/login" element={<Login />} />
-                    <Route path="/quiz" element={<Quiz />} />
-                    <Route path="/about" element={<AboutUs />} />
-                    <Route path="/support" element={<Support />} />
-                    <Route path="/support/success" element={<Support />} />
-                    <Route path="/timeline" element={<Timeline />} />
-                    <Route path="/forgot-password" element={<ForgotPassword />} />
-                    <Route path="/update-password" element={<UpdatePassword />} />
-                    <Route path="/forum" element={<PrivateRoute><Forum /></PrivateRoute>} />
-                    <Route path="/forum/category/:slug" element={<PrivateRoute><ForumCategory /></PrivateRoute>} />
-                    <Route path="/forum/post/:id" element={<PrivateRoute><ForumPost /></PrivateRoute>} />
-                    <Route path="/privacy" element={<Privacy />} />
-                    <Route path="/terms" element={<Terms />} />
-                    <Route path="/paia" element={<Paia />} />
-                    <Route path="/battle" element={<DinoBattle />} />
-                    <Route path="/settings" element={<Settings />} />
-                    
-                    {/* PROTECTED ROUTES - Requires login */}
-                    {/* PrivateRoute redirects to /login if user is not authenticated */}
-                    <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
-                    <Route path="/privacy-dashboard" element={<PrivateRoute><PrivacyDashboard /></PrivateRoute>} />
-                  </Routes>
-                </MasterLayout>
-              } />
-            </Routes>
-            
-            {/* ================================================================
-                GLOBAL COMPONENTS - Shown on ALL pages
-            ================================================================ */}
-            {/* Cookie consent banner - GDPR compliance */}
-            <CookieConsent />
-            
-            {/* Floating AI assistant - bottom right corner */}
-            <DinoAssistant />
-            
-          </AuthProvider>
-        </SettingsProvider>
-      </ThemeProvider>
+          {/* OAuth callback is top-level so the provider redirect lands on a
+              focused status page rather than a full app layout. */}
+          <Route path="/auth/callback" element={<AuthCallback />} />
+
+          {/* ================================================================
+              MAIN APP ROUTES - All wrapped in MasterLayout (header + footer)
+              The nested Routes allows MasterLayout to render around all pages
+          ================================================================ */}
+          <Route path="/*" element={
+            <MasterLayout>
+              <Routes>
+                {/* PUBLIC ROUTES - Anyone can access */}
+                <Route path="/home" element={<Home />} />
+                <Route path="/encyclopedia" element={<Encyclopedia />} />
+                <Route path="/dino-world" element={<DinoWorld />} />
+                <Route path="/dino/:id" element={<DinoDetail />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/quiz" element={<Quiz />} />
+                <Route path="/about" element={<AboutUs />} />
+                <Route path="/support" element={<Support />} />
+                <Route path="/support/success" element={<Support />} />
+                <Route path="/timeline" element={<Timeline />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/update-password" element={<UpdatePassword />} />
+                <Route path="/forum" element={<PrivateRoute><Forum /></PrivateRoute>} />
+                <Route path="/forum/category/:slug" element={<PrivateRoute><ForumCategory /></PrivateRoute>} />
+                <Route path="/forum/post/:id" element={<PrivateRoute><ForumPost /></PrivateRoute>} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/paia" element={<Paia />} />
+                <Route path="/battle" element={<DinoBattle />} />
+                <Route path="/settings" element={<Settings />} />
+
+                {/* PROTECTED ROUTES - Requires login */}
+                {/* PrivateRoute redirects to /login if user is not authenticated */}
+                <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
+                <Route path="/privacy-dashboard" element={<PrivateRoute><PrivacyDashboard /></PrivateRoute>} />
+              </Routes>
+            </MasterLayout>
+          } />
+        </Routes>
+
+        {/* ================================================================
+            GLOBAL COMPONENTS - Shown on ALL pages
+        ================================================================ */}
+        {/* Cookie consent banner - GDPR compliance */}
+        <CookieConsent />
+
+        {/* Floating AI assistant - hidden when disabled in Settings */}
+        {preferences.showDinoBot && <DinoAssistant />}
+
+      </AuthProvider>
     </ErrorBoundary>
   )
 }
