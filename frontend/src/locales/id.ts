@@ -58,6 +58,9 @@ const id = {
     forumPost: 'Kiriman Forum #{{id}}',
     quizShort: 'Kuis',
   },
+  forum: {
+    deletedUser: 'Pengguna yang dihapus',
+  },
   cookie: {
     aria: 'Pemberitahuan penyimpanan browser',
     text: 'DinoProject menyimpan sedikit informasi di browser Anda agar Anda tetap masuk dan preferensi Anda tersimpan. Kami tidak menggunakan cookie iklan atau cookie analitik pihak ketiga.',

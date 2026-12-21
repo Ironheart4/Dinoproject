@@ -46,6 +46,8 @@ export interface AuthProvider {
   signIn(email: string, password: string, captchaToken?: string): Promise<AuthSignInResult>;
   refresh(refreshToken: string): Promise<AuthRefreshResult>;
   getUser(accessToken: string): Promise<AuthUserInfo | null>;
+  /** Checks an Auth identity through the server-side admin client. */
+  userExists(userId: string): Promise<boolean>;
   /** Permanently removes the upstream auth identity using server-side admin credentials. */
   deleteUser(userId: string): Promise<void>;
 }

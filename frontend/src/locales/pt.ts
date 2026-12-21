@@ -59,6 +59,9 @@ const pt = {
     forumPost: 'Publicação do fórum nº {{id}}',
     quizShort: 'Quiz',
   },
+  forum: {
+    deletedUser: 'Usuário excluído',
+  },
   cookie: {
     aria: 'Aviso sobre armazenamento no navegador',
     text: 'O DinoProject armazena uma pequena quantidade de informações no seu navegador para manter sua sessão ativa e lembrar suas preferências. Não usamos cookies de publicidade nem de análise de terceiros.',

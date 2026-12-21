@@ -217,7 +217,7 @@ model Favorite {
 // ============================================================================
 model Subscription {
   id                   Int       @id @default(autoincrement())
-  userId               String    @unique @map("user_id") @db.Uuid // One subscription per user
+  userId               String?   @unique @map("user_id") @db.Uuid // One subscription per user; null after account deletion
   plan                 String    @default("free") @db.VarChar(20) // free | premium | donor
   status               String    @default("active") @db.VarChar(20) // active | cancelled | expired
   startDate            DateTime  @default(now()) @map("start_date")
@@ -226,20 +226,20 @@ model Subscription {
   paypalOrderId        String?   @unique @map("paypal_order_id") @db.VarChar(200)
   createdAt            DateTime  @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("subscriptions")
 }
 
 model PayPalOrder {
   id        String   @id @db.VarChar(200)
-  userId    String   @map("user_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
   plan      String   @db.VarChar(30)
   amount    Decimal  @db.Decimal(10, 2)
   status    String   @default("created") @db.VarChar(20)
   createdAt DateTime @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@map("paypal_orders")
@@ -276,7 +276,7 @@ model ForumCategory {
 model ForumPost {
   id         Int       @id @default(autoincrement())
   categoryId Int       @map("category_id")              // Which category this belongs to
-  userId     String    @map("user_id") @db.Uuid         // Who created the post
+  userId     String?   @map("user_id") @db.Uuid         // Null after the author deletes their account
   title      String    @db.VarChar(200)                 // Post title (max 200 chars)
   content    String                                      // Post body (Markdown supported)
   isPinned   Boolean   @default(false) @map("is_pinned") // Admin can pin to top
@@ -291,7 +291,7 @@ model ForumPost {
   // - user: The author who created this post
   // - replies: All replies to this post
   category ForumCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   replies  ForumReply[]
 
   @@map("forum_posts")
@@ -306,7 +306,7 @@ model ForumPost {
 model ForumReply {
   id         Int      @id @default(autoincrement())
   postId     Int      @map("post_id")                    // Which post this is replying to
-  userId     String   @map("user_id") @db.Uuid           // Who wrote the reply
+  userId     String?  @map("user_id") @db.Uuid           // Null after the author deletes their account
   content    String                                       // Reply content (Markdown supported)
   isSolution Boolean  @default(false) @map("is_solution") // Mark as accepted answer
   createdAt  DateTime @default(now()) @map("created_at")
@@ -316,7 +316,7 @@ model ForumReply {
   // - post: The post this is replying to
   // - user: The author of this reply
   post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("forum_replies")
 }
@@ -358,7 +358,7 @@ model PrivacyConsent {
 // ============================================================================
 model PrivacyRequest {
   id           Int       @id @default(autoincrement())
-  userId       String    @map("user_id") @db.Uuid
+  userId       String?   @map("user_id") @db.Uuid
   type         String    @db.VarChar(20) // access | correction | deletion
   status       String    @default("submitted") @db.VarChar(30)
   details      String
@@ -369,7 +369,7 @@ model PrivacyRequest {
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
   completedAt  DateTime? @map("completed_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])

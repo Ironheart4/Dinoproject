@@ -3,7 +3,7 @@ import { ServiceUnavailableError } from "../../core/errors";
 
 export type SubscriptionRow = {
   id: number;
-  userId: string;
+  userId: string | null;
   plan: string;
   status: string;
   startDate: Date;

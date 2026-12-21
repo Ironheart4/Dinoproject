@@ -127,6 +127,14 @@ export class SupabaseAuthProvider implements AuthProvider {
     };
   }
 
+  async userExists(userId: string): Promise<boolean> {
+    const { data, error } = await this.adminClient.auth.admin.getUserById(userId);
+    if (!error) return Boolean(data.user);
+    if (error.status === 404 || error.code === "user_not_found") return false;
+    logger.error("Supabase account existence check failed", { userId, message: error.message });
+    throw new InternalError("Failed to verify account deletion");
+  }
+
   async deleteUser(userId: string): Promise<void> {
     const { error } = await this.adminClient.auth.admin.deleteUser(userId);
     if (!error) return;

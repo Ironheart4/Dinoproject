@@ -27,3 +27,10 @@ Rules:
 
 Note: the frontend currently activates Premium through a PayPal payment link plus a manual email, and does not call
 these routes yet.
+
+Billing model: the backend creates v2 Checkout Orders with `intent: CAPTURE` and captures them once. It does not
+create, inspect, or cancel PayPal billing subscriptions or agreements. `paypalSubscriptionId` is optional metadata
+accepted by the admin subscription endpoint; the application does not create or verify an agreement from it. No
+live account data was inspected, so externally created agreements cannot be ruled out. Active paid entitlements
+remain protected from account deletion; any externally managed agreement must be cancelled and verified outside
+this integration before deletion.

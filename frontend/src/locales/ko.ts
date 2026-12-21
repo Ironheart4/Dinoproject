@@ -58,6 +58,9 @@ const ko = {
     forumPost: '포럼 게시물 #{{id}}',
     quizShort: '퀴즈',
   },
+  forum: {
+    deletedUser: '삭제된 사용자',
+  },
   cookie: {
     aria: '브라우저 저장 정보 안내',
     text: 'DinoProject는 로그인 상태를 유지하고 환경설정을 기억하기 위해 소량의 정보를 브라우저에 저장합니다. 광고 또는 제3자 분석 쿠키는 사용하지 않습니다.',

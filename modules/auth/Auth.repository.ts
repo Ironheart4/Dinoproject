@@ -59,71 +59,38 @@ export class AuthRepository {
     return this.requirePrisma().user.count({ where: { role: "admin" } });
   }
 
+  withAccountDeletionLock<T>(operation: () => Promise<T>): Promise<T> {
+    return this.requirePrisma().$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('dinoproject:account-deletion', 0))`;
+        return operation();
+      },
+      { timeout: 120_000 },
+    );
+  }
+
   /**
-   * Erases a user's personal content, consent history and profile fields in one
-   * transaction while keeping a de-identified tombstone row. Children are
-   * deleted explicitly because live foreign keys may not cascade. Privacy
-   * request evidence remains linked to the tombstone row.
+   * Erases private account data and anonymizes the profile while preserving
+   * forum discussions and payment history for the auth deletion's SET NULL FKs.
    */
   async deleteAccountData(userId: string): Promise<void> {
     const prisma = this.requirePrisma();
     await prisma.$transaction(async (tx) => {
-      const ownPosts = await tx.forumPost.findMany({
-        where: { userId },
-        select: { id: true },
-      });
-      const ownPostIds = ownPosts.map((post) => post.id);
-
-      const repliesOnOtherPosts = await tx.forumReply.findMany({
-        where: {
-          userId,
-          ...(ownPostIds.length > 0 ? { postId: { notIn: ownPostIds } } : {}),
-        },
-        select: { postId: true },
-      });
-      const affectedPostIds = [...new Set(repliesOnOtherPosts.map((reply) => reply.postId))];
-
       await tx.score.deleteMany({ where: { userId } });
       await tx.favorite.deleteMany({ where: { userId } });
       await tx.privacyConsent.deleteMany({ where: { userId } });
 
-      // Replies on the user's own posts go before the posts; other users' data
-      // on surviving posts is kept and the cached reply count is recomputed.
-      if (ownPostIds.length > 0) {
-        await tx.forumReply.deleteMany({ where: { postId: { in: ownPostIds } } });
-      }
-      await tx.forumReply.deleteMany({ where: { userId } });
-      await tx.forumPost.deleteMany({ where: { userId } });
-
-      for (const postId of affectedPostIds) {
-        const replyCount = await tx.forumReply.count({ where: { postId } });
-        await tx.forumPost.update({
-          where: { id: postId },
-          data: { replyCount },
-        });
-      }
-
-      await tx.payPalOrder.deleteMany({ where: { userId } });
-      await tx.subscription.deleteMany({ where: { userId } });
-
       await tx.user.update({
         where: { id: userId },
-        data: { name: null, bio: null, profilePic: null, role: DELETED_ACCOUNT_ROLE },
+        data: { name: null, bio: null, role: DELETED_ACCOUNT_ROLE },
       });
     });
   }
 
-  /**
-   * Removes the tombstone row only when no privacy request evidence needs it.
-   * Returns true when the row was removed.
-   */
-  async deleteUserIfNoRetainedPrivacyEvidence(userId: string): Promise<boolean> {
-    const prisma = this.requirePrisma();
-    return prisma.$transaction(async (tx) => {
-      const requests = await tx.privacyRequest.count({ where: { userId } });
-      if (requests > 0) return false;
-      const result = await tx.user.deleteMany({ where: { id: userId } });
-      return result.count > 0;
+  async clearProfilePicture(userId: string): Promise<void> {
+    await this.requirePrisma().user.update({
+      where: { id: userId },
+      data: { profilePic: null },
     });
   }
 

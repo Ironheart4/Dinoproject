@@ -59,6 +59,9 @@ const fr = {
     forumPost: 'Message du forum n°{{id}}',
     quizShort: 'Quiz',
   },
+  forum: {
+    deletedUser: 'Utilisateur supprimé',
+  },
   cookie: {
     aria: 'Avis sur le stockage dans le navigateur',
     text: "DinoProject stocke quelques informations dans votre navigateur pour vous garder connecté et mémoriser vos préférences. Nous n'utilisons pas de cookies publicitaires ni d'analytics tiers.",

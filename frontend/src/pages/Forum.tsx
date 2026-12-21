@@ -10,6 +10,7 @@ import { api } from "../lib/api";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { useAuth } from "../lib/auth";
 import { formatRelativeDate } from "../lib/localeFormatting";
+import { forumAuthorName, type ForumAuthor } from "../lib/forumAuthor";
 
 interface Category {
   id: number;
@@ -24,14 +25,14 @@ interface RecentPost {
   title: string;
   createdAt: string;
   viewCount: number;
-  user: { id: string; name: string; role: string };
+  user: ForumAuthor | null;
   category: { id: number; name: string; slug: string };
   _count: { replies: number };
 }
 
 export default function Forum() {
   useDocumentTitle('Community Forum');
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, token } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
   const [recentPosts, setRecentPosts] = useState<RecentPost[]>([]);
@@ -289,7 +290,7 @@ export default function Forum() {
                     {post.title}
                   </h4>
                   <div className="flex items-center justify-between text-xs text-gray-400">
-                    <span>by {post.user.name}</span>
+                    <span>by {forumAuthorName(post.user, t("forum.deletedUser"))}</span>
                     <span>{formatDate(post.createdAt)}</span>
                   </div>
                   <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">

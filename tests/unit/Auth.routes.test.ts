@@ -16,6 +16,7 @@ function provider(overrides: Partial<AuthProvider> = {}): AuthProvider {
     signIn: vi.fn().mockResolvedValue({ userId: "u1", email: "a@b.c", nameFromMetadata: "Ayo", accessToken: "at", refreshToken: "rt" }),
     refresh: vi.fn().mockResolvedValue({ accessToken: "at2", refreshToken: "rt2" }),
     getUser: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.c", name: "Ayo" }),
+    userExists: vi.fn().mockResolvedValue(false),
     deleteUser: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -304,13 +305,12 @@ describe("DELETE /api/auth/account", () => {
       score: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       favorite: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       privacyConsent: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      privacyRequest: { count: vi.fn().mockResolvedValue(0) },
       payPalOrder: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       subscription: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       user: {
         update: vi.fn().mockResolvedValue({}),
-        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
+      $queryRaw: vi.fn().mockResolvedValue([]),
     };
   }
 
@@ -319,7 +319,10 @@ describe("DELETE /api/auth/account", () => {
     return {
       tx,
       prisma: {
-        user: { findUnique: vi.fn().mockResolvedValue(user) },
+        user: {
+          findUnique: vi.fn().mockResolvedValue(user),
+          update: vi.fn().mockResolvedValue({}),
+        },
         $transaction: vi.fn().mockImplementation(async (callback: (client: typeof tx) => Promise<unknown>) =>
           callback(tx),
         ),
@@ -354,9 +357,10 @@ describe("DELETE /api/auth/account", () => {
     expect(res.body).toEqual({ message: "Account deleted successfully" });
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: "u1" },
-      data: { name: null, bio: null, profilePic: null, role: "deleted" },
+      data: { name: null, bio: null, role: "deleted" },
     });
     expect(authProvider.deleteUser).toHaveBeenCalledWith("u1");
+    expect(authProvider.userExists).toHaveBeenCalledWith("u1");
   });
 
   it("returns 400 with the cancellation message for an active paid subscription", async () => {

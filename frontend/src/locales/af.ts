@@ -59,6 +59,9 @@ const af = {
     forumPost: 'Forumbydrae #{{id}}',
     quizShort: 'Vasvra',
   },
+  forum: {
+    deletedUser: 'Verwyderde gebruiker',
+  },
   cookie: {
     aria: 'Kennisgewing oor blaaierberging',
     text: 'DinoProject stoor ’n klein hoeveelheid inligting in jou blaaier om jou aangemeld te hou en jou voorkeure te onthou. Ons gebruik nie advertensie- of derdeparty-ontledingskoekies nie.',

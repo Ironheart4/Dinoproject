@@ -58,6 +58,9 @@ const sw = {
     forumPost: 'Chapisho la jukwaa #{{id}}',
     quizShort: 'Maswali',
   },
+  forum: {
+    deletedUser: 'Mtumiaji aliyefutwa',
+  },
   cookie: {
     aria: 'Taarifa kuhusu hifadhi ya kivinjari',
     text: 'DinoProject huhifadhi taarifa kidogo kwenye kivinjari chako ili udumishe kuingia na tukumbuke mapendeleo yako. Hatutumii vidakuzi vya matangazo au uchanganuzi wa wahusika wengine.',

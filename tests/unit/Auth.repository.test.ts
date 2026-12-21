@@ -152,104 +152,62 @@ describe("AuthRepository.deleteAccountData", () => {
     };
   }
 
-  it("deletes child rows explicitly, recomputes surviving reply counts and leaves a tombstone", async () => {
+  it("removes private account data but preserves forum and payment history", async () => {
     const tx = transaction();
     const repository = buildRepository(prismaWith(tx));
 
     await repository.deleteAccountData("u1");
 
-    expect(tx.forumPost.findMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
-      select: { id: true },
-    });
-    expect(tx.forumReply.findMany).toHaveBeenCalledWith({
-      where: { userId: "u1", postId: { notIn: [10] } },
-      select: { postId: true },
-    });
     expect(tx.score.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
     expect(tx.favorite.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
     expect(tx.privacyConsent.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
-    expect(tx.forumReply.deleteMany).toHaveBeenNthCalledWith(1, {
-      where: { postId: { in: [10] } },
-    });
-    expect(tx.forumReply.deleteMany).toHaveBeenNthCalledWith(2, {
-      where: { userId: "u1" },
-    });
-    expect(tx.forumPost.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
-    expect(tx.forumPost.update).toHaveBeenCalledTimes(2);
-    expect(tx.forumPost.update).toHaveBeenNthCalledWith(1, {
-      where: { id: 20 },
-      data: { replyCount: 2 },
-    });
-    expect(tx.forumPost.update).toHaveBeenNthCalledWith(2, {
-      where: { id: 21 },
-      data: { replyCount: 0 },
-    });
-    expect(tx.payPalOrder.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
-    expect(tx.subscription.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
+    expect(tx.forumPost.findMany).not.toHaveBeenCalled();
+    expect(tx.forumPost.deleteMany).not.toHaveBeenCalled();
+    expect(tx.forumReply.findMany).not.toHaveBeenCalled();
+    expect(tx.forumReply.deleteMany).not.toHaveBeenCalled();
+    expect(tx.forumPost.update).not.toHaveBeenCalled();
+    expect(tx.payPalOrder.deleteMany).not.toHaveBeenCalled();
+    expect(tx.subscription.deleteMany).not.toHaveBeenCalled();
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: "u1" },
-      data: { name: null, bio: null, profilePic: null, role: "deleted" },
+      data: { name: null, bio: null, role: "deleted" },
     });
   });
 
-  it("does not filter own post IDs when the user has no posts", async () => {
-    const tx = transaction({
-      forumPost: {
-        findMany: vi.fn().mockResolvedValue([]),
-        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
-        update: vi.fn(),
-      },
-    });
+  it("keeps the profile picture path until storage cleanup succeeds", async () => {
+    const tx = transaction();
     const repository = buildRepository(prismaWith(tx));
 
     await repository.deleteAccountData("u1");
 
-    expect(tx.forumReply.findMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
-      select: { postId: true },
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { name: null, bio: null, role: "deleted" },
     });
-    expect(tx.forumReply.deleteMany).toHaveBeenCalledTimes(1);
-    expect(tx.forumReply.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
+    expect(tx.user.update.mock.calls[0][0].data).not.toHaveProperty("profilePic");
   });
 });
 
-describe("AuthRepository.deleteUserIfNoRetainedPrivacyEvidence", () => {
-  function prismaWith(requests: number, deleted: number) {
-    const tx = {
-      privacyRequest: { count: vi.fn().mockResolvedValue(requests) },
-      user: { deleteMany: vi.fn().mockResolvedValue({ count: deleted }) },
+describe("AuthRepository.withAccountDeletionLock", () => {
+  it("acquires a transaction-scoped lock before running account deletion", async () => {
+    const events: string[] = [];
+    const queryRaw = vi.fn().mockImplementation(async () => {
+      events.push("lock");
+      return [];
+    });
+    const prisma = {
+      $transaction: vi.fn().mockImplementation(
+        async (callback: (tx: { $queryRaw: typeof queryRaw }) => Promise<unknown>) =>
+          callback({ $queryRaw: queryRaw }),
+      ),
     };
-    return {
-      tx,
-      prisma: {
-        $transaction: vi.fn().mockImplementation(
-          async (callback: (client: typeof tx) => Promise<boolean>) => callback(tx),
-        ),
-      },
-    };
-  }
-
-  it("retains the tombstone while privacy request evidence exists", async () => {
-    const { prisma, tx } = prismaWith(1, 0);
     const repository = buildRepository(prisma);
 
-    await expect(repository.deleteUserIfNoRetainedPrivacyEvidence("u1")).resolves.toBe(false);
-    expect(tx.user.deleteMany).not.toHaveBeenCalled();
-  });
+    await repository.withAccountDeletionLock(async () => {
+      events.push("operation");
+    });
 
-  it("removes the tombstone when no privacy request evidence remains", async () => {
-    const { prisma, tx } = prismaWith(0, 1);
-    const repository = buildRepository(prisma);
-
-    await expect(repository.deleteUserIfNoRetainedPrivacyEvidence("u1")).resolves.toBe(true);
-    expect(tx.user.deleteMany).toHaveBeenCalledWith({ where: { id: "u1" } });
-  });
-
-  it("reports false when the tombstone row was already absent", async () => {
-    const { prisma } = prismaWith(0, 0);
-    const repository = buildRepository(prisma);
-
-    await expect(repository.deleteUserIfNoRetainedPrivacyEvidence("u1")).resolves.toBe(false);
+    expect(events).toEqual(["lock", "operation"]);
+    expect(queryRaw).toHaveBeenCalledOnce();
   });
 });

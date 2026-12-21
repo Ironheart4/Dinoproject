@@ -1,7 +1,7 @@
-import type { ForumCategory, ForumPost, ForumReply, PrismaClient } from "@prisma/client";
+import type { ForumCategory, ForumPost, PrismaClient } from "@prisma/client";
 import { ServiceUnavailableError } from "../../core/errors";
 
-const AUTHOR = { select: { id: true, name: true, role: true } } as const;
+const AUTHOR = { select: { id: true, name: true, role: true, createdAt: true } } as const;
 const CATEGORY_REF = { select: { id: true, name: true, slug: true } } as const;
 
 /** Prisma error code for "record to update does not exist". */
@@ -106,8 +106,7 @@ export class ForumRepository {
   /** Creates the reply and bumps the post's reply count in one transaction. */
   createReply(data: { postId: number; userId: string; content: string }) {
     return this.requirePrisma().$transaction(async (tx) => {
-      const reply: ForumReply & { user: { id: string; name: string | null; role: string } } =
-        await tx.forumReply.create({ data, include: { user: AUTHOR } });
+      const reply = await tx.forumReply.create({ data, include: { user: AUTHOR } });
       await tx.forumPost.update({
         where: { id: data.postId },
         data: { replyCount: { increment: 1 } },

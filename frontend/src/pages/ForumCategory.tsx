@@ -9,6 +9,7 @@ import { ArrowLeft, Plus, MessageSquare, Eye, Pin, Lock, Clock } from "lucide-re
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatRelativeDate } from "../lib/localeFormatting";
+import { forumAuthorName, type ForumAuthor } from "../lib/forumAuthor";
 
 interface Post {
   id: number;
@@ -18,7 +19,7 @@ interface Post {
   isPinned: boolean;
   isLocked: boolean;
   createdAt: string;
-  user: { id: number; name: string; role: string };
+  user: ForumAuthor | null;
   _count: { replies: number };
 }
 
@@ -31,7 +32,7 @@ interface Category {
 }
 
 export default function ForumCategory() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const [category, setCategory] = useState<Category | null>(null);
@@ -210,7 +211,7 @@ export default function ForumCategory() {
                       {post.content}
                     </p>
                     <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-gray-500 dark:text-gray-400">
-                      <span>by <strong>{post.user.name}</strong></span>
+                      <span>by <strong>{forumAuthorName(post.user, t("forum.deletedUser"))}</strong></span>
                       <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3" /> {formatDate(post.createdAt)}
                       </span>

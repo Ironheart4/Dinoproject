@@ -58,6 +58,9 @@ const en = {
     forumPost: 'Forum Post #{{id}}',
     quizShort: 'Quiz',
   },
+  forum: {
+    deletedUser: 'Deleted User',
+  },
   cookie: {
     aria: 'Browser storage notice',
     text: 'DinoProject stores a small amount of information in your browser to keep you signed in and remember your preferences. We do not use advertising or third-party analytics cookies.',

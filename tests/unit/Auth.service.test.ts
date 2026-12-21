@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BadRequestError, NotFoundError, UnauthorizedError } from "../../core/errors";
+import { BadRequestError, InternalError, NotFoundError, UnauthorizedError } from "../../core/errors";
 import type { AuthProvider } from "../../infrastructure/auth/AuthProvider";
 import type { StorageProvider } from "../../infrastructure/storage/StorageProvider";
 import type { AuthRepository, UserWithSubscription } from "../../modules/auth/Auth.repository";
@@ -21,6 +21,7 @@ function mockProvider(overrides: Partial<AuthProvider> = {}): AuthProvider {
     }),
     refresh: vi.fn().mockResolvedValue({ accessToken: "at2", refreshToken: "rt2" }),
     getUser: vi.fn(),
+    userExists: vi.fn().mockResolvedValue(false),
     deleteUser: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -32,8 +33,9 @@ function mockRepository(overrides: Partial<AuthRepository> = {}): AuthRepository
     findUserWithSubscription: vi.fn().mockResolvedValue(null),
     findUserById: vi.fn(),
     countAdmins: vi.fn().mockResolvedValue(1),
+    withAccountDeletionLock: vi.fn().mockImplementation((operation: () => Promise<unknown>) => operation()),
     deleteAccountData: vi.fn().mockResolvedValue(undefined),
-    deleteUserIfNoRetainedPrivacyEvidence: vi.fn().mockResolvedValue(true),
+    clearProfilePicture: vi.fn().mockResolvedValue(undefined),
     recordRegistrationConsent: vi.fn().mockResolvedValue(undefined),
     recordMetadataConsentIfMissing: vi.fn().mockResolvedValue(false),
     ...overrides,
@@ -286,7 +288,7 @@ describe("hasActivePaidSubscription", () => {
 });
 
 describe("AuthService.deleteAccount", () => {
-  it("deletes app data, the stored profile picture and the provider identity", async () => {
+  it("cleans private data and the profile picture before verifying Auth deletion", async () => {
     const provider = mockProvider();
     const repository = mockRepository({
       findUserWithSubscription: vi.fn().mockResolvedValue(userWithSubscription()),
@@ -300,8 +302,9 @@ describe("AuthService.deleteAccount", () => {
     expect(repository.deleteAccountData).toHaveBeenCalledWith("u1");
     expect(storage.publicUrlToObjectPath).toHaveBeenCalledWith(PROFILE_PIC);
     expect(storage.removeObject).toHaveBeenCalledWith("u1/avatar.png");
+    expect(repository.clearProfilePicture).toHaveBeenCalledWith("u1");
     expect(provider.deleteUser).toHaveBeenCalledWith("u1");
-    expect(repository.deleteUserIfNoRetainedPrivacyEvidence).toHaveBeenCalledWith("u1");
+    expect(provider.userExists).toHaveBeenCalledWith("u1");
   });
 
   it("skips storage when the profile has no picture", async () => {
@@ -319,15 +322,20 @@ describe("AuthService.deleteAccount", () => {
     expect(storage.removeObject).not.toHaveBeenCalled();
   });
 
-  it("rejects an unknown account without deleting anything", async () => {
+  it("treats a missing profile as a completed retry only when Auth is also absent", async () => {
     const provider = mockProvider();
     const repository = mockRepository({ findUserWithSubscription: vi.fn().mockResolvedValue(null) });
 
-    await expect(buildService(provider, repository).deleteAccount("missing")).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(buildService(provider, repository).deleteAccount("missing")).resolves.toEqual({
+      message: "Account deleted successfully",
+    });
     expect(repository.deleteAccountData).not.toHaveBeenCalled();
     expect(provider.deleteUser).not.toHaveBeenCalled();
+
+    const activeIdentity = mockProvider({ userExists: vi.fn().mockResolvedValue(true) });
+    await expect(buildService(activeIdentity, repository).deleteAccount("missing")).rejects.toThrow(
+      NotFoundError,
+    );
   });
 
   it("blocks deletion of the last admin account", async () => {
@@ -398,9 +406,13 @@ describe("AuthService.deleteAccount", () => {
     }
   });
 
-  it("keeps the local tombstone when Supabase Auth deletion fails so the request can be retried", async () => {
+  it("leaves an idempotent tombstone when Auth deletion fails and allows a retry", async () => {
     const provider = mockProvider({
-      deleteUser: vi.fn().mockRejectedValue(new Error("auth unavailable")),
+      deleteUser: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("auth unavailable"))
+        .mockResolvedValue(undefined),
+      userExists: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
     });
     const repository = mockRepository({
       findUserWithSubscription: vi.fn().mockResolvedValue(userWithSubscription()),
@@ -409,11 +421,14 @@ describe("AuthService.deleteAccount", () => {
     await expect(buildService(provider, repository).deleteAccount("u1")).rejects.toThrow(
       "auth unavailable",
     );
-    expect(repository.deleteAccountData).toHaveBeenCalledWith("u1");
-    expect(repository.deleteUserIfNoRetainedPrivacyEvidence).not.toHaveBeenCalled();
+    await expect(buildService(provider, repository).deleteAccount("u1")).resolves.toEqual({
+      message: "Account deleted successfully",
+    });
+    expect(repository.deleteAccountData).toHaveBeenCalledTimes(2);
+    expect(provider.deleteUser).toHaveBeenCalledTimes(2);
   });
 
-  it("logs a storage removal failure and still completes account deletion", async () => {
+  it("aborts before Auth deletion when profile picture removal fails", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const provider = mockProvider();
     const repository = mockRepository({
@@ -423,11 +438,76 @@ describe("AuthService.deleteAccount", () => {
       removeObject: vi.fn().mockRejectedValue(new Error("storage unavailable")),
     });
 
-    await expect(buildService(provider, repository, storage).deleteAccount("u1")).resolves.toEqual({
-      message: "Account deleted successfully",
-    });
-    expect(provider.deleteUser).toHaveBeenCalledWith("u1");
+    await expect(buildService(provider, repository, storage).deleteAccount("u1")).rejects.toThrow(
+      "storage unavailable",
+    );
+    expect(repository.deleteAccountData).toHaveBeenCalledWith("u1");
+    expect(repository.clearProfilePicture).not.toHaveBeenCalled();
+    expect(provider.deleteUser).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it("does not claim success if the Auth identity remains after deletion", async () => {
+    const provider = mockProvider({ userExists: vi.fn().mockResolvedValue(true) });
+    const repository = mockRepository({
+      findUserWithSubscription: vi.fn().mockResolvedValue(userWithSubscription({ profilePic: null })),
+    });
+
+    await expect(buildService(provider, repository).deleteAccount("u1")).rejects.toThrow(InternalError);
+  });
+
+  it("serializes simultaneous deletion requests for the same account", async () => {
+    let tail = Promise.resolve();
+    const withAccountDeletionLock = vi.fn(async (operation: () => Promise<unknown>) => {
+      const previous = tail;
+      let release!: () => void;
+      tail = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await previous;
+      try {
+        return await operation();
+      } finally {
+        release();
+      }
+    });
+
+    let markDataStarted!: () => void;
+    const dataStarted = new Promise<void>((resolve) => {
+      markDataStarted = resolve;
+    });
+    let continueData!: () => void;
+    const dataGate = new Promise<void>((resolve) => {
+      continueData = resolve;
+    });
+    const findUserWithSubscription = vi
+      .fn()
+      .mockResolvedValueOnce(userWithSubscription({ profilePic: null }))
+      .mockResolvedValueOnce(null);
+    const deleteAccountData = vi.fn().mockImplementationOnce(async () => {
+      markDataStarted();
+      await dataGate;
+    });
+    const provider = mockProvider();
+    const repository = mockRepository({
+      withAccountDeletionLock,
+      findUserWithSubscription,
+      deleteAccountData,
+    });
+    const service = buildService(provider, repository);
+
+    const first = service.deleteAccount("u1");
+    await dataStarted;
+    const second = service.deleteAccount("u1");
+    continueData();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { message: "Account deleted successfully" },
+      { message: "Account deleted successfully" },
+    ]);
+    expect(deleteAccountData).toHaveBeenCalledOnce();
+    expect(provider.deleteUser).toHaveBeenCalledOnce();
+    expect(withAccountDeletionLock).toHaveBeenCalledTimes(2);
   });
 });

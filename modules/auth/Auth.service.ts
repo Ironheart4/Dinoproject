@@ -1,4 +1,4 @@
-import { BadRequestError, NotFoundError, UnauthorizedError } from "../../core/errors";
+import { BadRequestError, InternalError, NotFoundError, UnauthorizedError } from "../../core/errors";
 import { logger } from "../../core/logger";
 import { DELETED_ACCOUNT_ROLE } from "../../core/types";
 import type { AuthProvider } from "../../infrastructure/auth/AuthProvider";
@@ -164,14 +164,23 @@ export class AuthService {
   }
 
   /**
-   * Self-service account closure. Deletes personal app data and the stored
-   * profile picture, removes the Supabase Auth user with the service-role
-   * client, and leaves only a de-identified tombstone when privacy evidence
-   * must be retained. The last remaining admin cannot be deleted.
+   * Self-service account closure. The repository serializes deletions, removes
+   * private app data, anonymizes retained authors, and preserves payment and
+   * forum history. The last remaining admin and active paid entitlements remain
+   * protected.
    */
-  async deleteAccount(userId: string) {
+  deleteAccount(userId: string) {
+    return this.repository.withAccountDeletionLock(() => this.deleteAccountLocked(userId));
+  }
+
+  private async deleteAccountLocked(userId: string) {
     const user = await this.repository.findUserWithSubscription(userId);
-    if (!user) throw new NotFoundError("User not found");
+    if (!user) {
+      if (!(await this.provider.userExists(userId))) {
+        return { message: "Account deleted successfully" };
+      }
+      throw new NotFoundError("User not found");
+    }
 
     if (user.role === "admin" && (await this.repository.countAdmins()) <= 1) {
       throw new BadRequestError(LAST_ADMIN_MESSAGE);
@@ -181,11 +190,10 @@ export class AuthService {
       throw new BadRequestError(ACTIVE_SUBSCRIPTION_MESSAGE);
     }
 
-    const profilePic = user.profilePic;
     await this.repository.deleteAccountData(userId);
 
-    if (profilePic) {
-      const objectPath = this.storage.publicUrlToObjectPath(profilePic);
+    if (user.profilePic) {
+      const objectPath = this.storage.publicUrlToObjectPath(user.profilePic);
       if (objectPath) {
         try {
           await this.storage.removeObject(objectPath);
@@ -194,13 +202,20 @@ export class AuthService {
             userId,
             message: String(error),
           });
+          throw error;
         }
       }
     }
+    await this.repository.clearProfilePicture(userId);
 
-    // The local tombstone stays if this upstream call fails, so the user can retry.
-    await this.provider.deleteUser(userId);
-    await this.repository.deleteUserIfNoRetainedPrivacyEvidence(userId);
+    try {
+      await this.provider.deleteUser(userId);
+    } catch (error) {
+      if (await this.provider.userExists(userId)) throw error;
+    }
+    if (await this.provider.userExists(userId)) {
+      throw new InternalError("Failed to verify account deletion");
+    }
 
     return { message: "Account deleted successfully" };
   }

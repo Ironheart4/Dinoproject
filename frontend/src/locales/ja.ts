@@ -58,6 +58,9 @@ const ja = {
     forumPost: 'フォーラム投稿 #{{id}}',
     quizShort: 'クイズ',
   },
+  forum: {
+    deletedUser: '削除されたユーザー',
+  },
   cookie: {
     aria: 'ブラウザーへのデータ保存に関するお知らせ',
     text: 'DinoProject は、ログイン状態の維持や設定の記憶のため、少量の情報をブラウザーに保存します。広告用 Cookie やサードパーティ分析用 Cookie は使用しません。',

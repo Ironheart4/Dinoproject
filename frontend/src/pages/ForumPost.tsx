@@ -9,12 +9,13 @@ import { ArrowLeft, Send, Trash2, Pin, Lock, Clock, User } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatDate as formatLocaleDate } from "../lib/localeFormatting";
+import { forumAuthorName, type ForumAuthor } from "../lib/forumAuthor";
 
 interface Reply {
   id: number;
   content: string;
   createdAt: string;
-  user: { id: number; name: string; role: string };
+  user: ForumAuthor | null;
 }
 
 interface Post {
@@ -25,13 +26,13 @@ interface Post {
   isPinned: boolean;
   isLocked: boolean;
   createdAt: string;
-  user: { id: number; name: string; role: string; createdAt: string };
+  user: ForumAuthor | null;
   category: { id: number; name: string; slug: string };
   replies: Reply[];
 }
 
 export default function ForumPost() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const [post, setPost] = useState<Post | null>(null);
@@ -129,7 +130,9 @@ export default function ForumPost() {
     });
   };
 
-  const canDeletePost = post && user && (Number(user.id) === post.user.id || user.role === "admin");
+  const canDeletePost = Boolean(
+    post && user && (user.role === "admin" || (post.user && user.id === post.user.id)),
+  );
   const isAdmin = user?.role === "admin";
 
   if (loading) {
@@ -148,6 +151,8 @@ export default function ForumPost() {
       </div>
     );
   }
+
+  const postAuthorName = forumAuthorName(post.user, t("forum.deletedUser"));
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-6 sm:py-8">
@@ -220,20 +225,26 @@ export default function ForumPost() {
             {/* Author Sidebar - hidden on mobile */}
             <div className="w-24 sm:w-32 p-3 sm:p-4 bg-gray-50 dark:bg-gray-900/50 border-r border-gray-200 dark:border-gray-700 text-center hidden md:block">
               <div className="w-12 sm:w-16 h-12 sm:h-16 mx-auto mb-2 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-white text-lg sm:text-xl font-bold">
-                {post.user.name.charAt(0).toUpperCase()}
+                {postAuthorName.charAt(0).toLocaleUpperCase()}
               </div>
-              <p className="font-semibold text-gray-900 dark:text-white text-xs sm:text-sm">{post.user.name}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{post.user.role}</p>
-              <p className="text-xs text-gray-400 mt-2 hidden sm:block">
-                Member since {formatMemberSince(post.user.createdAt)}
-              </p>
+              <p className="font-semibold text-gray-900 dark:text-white text-xs sm:text-sm">{postAuthorName}</p>
+              {post.user && post.user.role !== "deleted" && (
+                <>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{post.user.role}</p>
+                  {post.user.createdAt && (
+                    <p className="text-xs text-gray-400 mt-2 hidden sm:block">
+                      Member since {formatMemberSince(post.user.createdAt)}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
 
             {/* Content */}
             <div className="flex-1 p-4 sm:p-6">
               <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-3 sm:mb-4 md:hidden">
                 <User className="w-4 h-4" />
-                <span>{post.user.name}</span>
+                <span>{postAuthorName}</span>
               </div>
               <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{post.content}</p>
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-gray-200 dark:border-gray-700 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
@@ -258,22 +269,28 @@ export default function ForumPost() {
             </div>
           ) : (
             <div className="space-y-3 sm:space-y-4">
-              {post.replies.map((reply) => (
+              {post.replies.map((reply) => {
+                const replyAuthorName = forumAuthorName(reply.user, t("forum.deletedUser"));
+                const canDeleteReply = Boolean(
+                  user &&
+                  (user.role === "admin" || (reply.user && user.id === reply.user.id)),
+                );
+                return (
                 <div
                   key={reply.id}
                   className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 sm:p-4"
                 >
                   <div className="flex items-start gap-2 sm:gap-3">
                     <div className="w-8 sm:w-10 h-8 sm:h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-white font-bold flex-shrink-0 text-sm sm:text-base">
-                      {reply.user.name.charAt(0).toUpperCase()}
+                      {replyAuthorName.charAt(0).toLocaleUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-gray-900 dark:text-white text-sm sm:text-base">
-                            {reply.user.name}
+                            {replyAuthorName}
                           </span>
-                          {reply.user.role === "admin" && (
+                          {reply.user?.role === "admin" && (
                             <span className="text-xs bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 px-2 py-0.5 rounded">
                               Admin
                             </span>
@@ -282,7 +299,7 @@ export default function ForumPost() {
                             {formatDate(reply.createdAt)}
                           </span>
                         </div>
-                        {user && (Number(user.id) === reply.user.id || user.role === "admin") && (
+                        {canDeleteReply && (
                           <button
                             onClick={() => handleDeleteReply(reply.id)}
                             className="text-gray-400 hover:text-red-500 transition-colors"
@@ -298,7 +315,8 @@ export default function ForumPost() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

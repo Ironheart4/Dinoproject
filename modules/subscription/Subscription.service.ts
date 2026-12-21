@@ -4,7 +4,7 @@ export type SubscriptionPayload =
   | { plan: "free"; status: "active" }
   | {
       id: number;
-      userId: string;
+      userId: string | null;
       plan: string;
       status: string;
       startDate: Date;

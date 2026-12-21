@@ -6,7 +6,7 @@ import { SupabaseAuthProvider } from "../../infrastructure/auth/SupabaseAuthProv
 function buildProvider(deleteUser: ReturnType<typeof vi.fn>) {
   const anonClient = {} as SupabaseClient;
   const adminClient = {
-    auth: { admin: { deleteUser } },
+    auth: { admin: { deleteUser, getUserById: vi.fn() } },
   } as unknown as SupabaseClient;
   return new SupabaseAuthProvider(anonClient, adminClient);
 }
@@ -45,6 +45,54 @@ describe("SupabaseAuthProvider.deleteUser", () => {
   });
 });
 
+describe("SupabaseAuthProvider.userExists", () => {
+  it("checks the Auth identity through the server-side admin client", async () => {
+    const getUserById = vi.fn().mockResolvedValue({
+      data: { user: { id: "u1" } },
+      error: null,
+    });
+    const provider = new SupabaseAuthProvider(
+      {} as SupabaseClient,
+      { auth: { admin: { getUserById } } } as unknown as SupabaseClient,
+    );
+
+    await expect(provider.userExists("u1")).resolves.toBe(true);
+    expect(getUserById).toHaveBeenCalledWith("u1");
+  });
+
+  it("treats a missing Auth identity as absent and surfaces verification errors", async () => {
+    const missing = new SupabaseAuthProvider(
+      {} as SupabaseClient,
+      {
+        auth: {
+          admin: {
+            getUserById: vi.fn().mockResolvedValue({
+              data: { user: null },
+              error: { status: 404, message: "User not found" },
+            }),
+          },
+        },
+      } as unknown as SupabaseClient,
+    );
+    await expect(missing.userExists("u1")).resolves.toBe(false);
+
+    const unavailable = new SupabaseAuthProvider(
+      {} as SupabaseClient,
+      {
+        auth: {
+          admin: {
+            getUserById: vi.fn().mockResolvedValue({
+              data: { user: null },
+              error: { status: 500, message: "auth unavailable" },
+            }),
+          },
+        },
+      } as unknown as SupabaseClient,
+    );
+    await expect(unavailable.userExists("u1")).rejects.toThrow(InternalError);
+  });
+});
+
 describe("SupabaseAuthProvider CAPTCHA forwarding", () => {
   it("forwards signup and login tokens to Supabase Auth", async () => {
     const signUp = vi.fn().mockResolvedValue({
@@ -62,7 +110,7 @@ describe("SupabaseAuthProvider CAPTCHA forwarding", () => {
       auth: { signUp, signInWithPassword },
     } as unknown as SupabaseClient;
     const adminClient = {
-      auth: { admin: { deleteUser: vi.fn() } },
+      auth: { admin: { deleteUser: vi.fn(), getUserById: vi.fn() } },
     } as unknown as SupabaseClient;
     const provider = new SupabaseAuthProvider(anonClient, adminClient);
 

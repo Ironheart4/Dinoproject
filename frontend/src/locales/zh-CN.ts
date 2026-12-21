@@ -58,6 +58,9 @@ const zhCN = {
     forumPost: '论坛帖子 #{{id}}',
     quizShort: '知识问答',
   },
+  forum: {
+    deletedUser: '已删除的用户',
+  },
   cookie: {
     aria: '浏览器存储提示',
     text: 'DinoProject 会在您的浏览器中存储少量信息，以保持您的登录状态并记住您的偏好设置。我们不会使用广告或第三方分析 Cookie。',
